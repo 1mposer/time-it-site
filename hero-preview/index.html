@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Time It — Every station. One source.</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0e1a">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  :root {
+    --ease: cubic-bezier(.2,.7,.2,1);
+    --bg: #0b0e1a;
+    --ink: #e8edf7;
+    --slate: #c9d3e6;
+    --amber: #e5c46a;
+    --green: #22c55e;
+    --icon: 76px;
+    --icon-y: max(64px, 12vh);
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scrollbar-width: none; -ms-overflow-style: none; overflow-x: hidden; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  #hero { position: relative; height: 400vh; }
+  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #2b3550; contain: strict; }
+  #map, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #map { pointer-events: none; }
+  #fx { display: block; pointer-events: none; }
+  .maplibregl-ctrl-attrib { background: transparent !important; opacity: .45; font-size: 10px; }
+  .maplibregl-ctrl-attrib a { color: var(--slate) !important; }
+
+  .hud { position: absolute; left: clamp(16px, 3vw, 40px); bottom: clamp(18px, 4vh, 40px); font: 500 11px/1.6 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--slate); opacity: .62; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .hud b { font-weight: 500; color: var(--ink); }
+  .hud .rule { display: block; width: 28px; height: 1px; background: currentColor; opacity: .5; margin: 8px 0; }
+  .hint { position: absolute; left: 50%; bottom: clamp(18px, 4vh, 40px); transform: translateX(-50%); font: 500 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--slate); opacity: .6; pointer-events: none; }
+
+  .app { position: absolute; left: 50%; top: var(--icon-y); width: var(--icon); height: var(--icon); margin: calc(var(--icon) / -2) 0 0 calc(var(--icon) / -2); opacity: 0; will-change: transform, opacity; pointer-events: none; }
+  .app img { display: block; width: 100%; height: 100%; border-radius: 22.5%; }
+  .app .halo { position: absolute; inset: -2px; border-radius: 24%; border: 1.5px solid var(--green); opacity: 0; }
+  .app.arrived .halo { animation: halo 1100ms var(--ease) 1 both; }
+  @keyframes halo { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+
+  /* The beam is the punctuation: one sentence on each side of the vertical axis. */
+  .headline { position: absolute; left: 0; right: 0; top: calc(var(--icon-y) + var(--icon) / 2 + 30px); margin: 0; display: grid; grid-template-columns: 1fr clamp(36px, 5vw, 72px) 1fr; align-items: baseline; font-weight: 500; font-size: clamp(21px, 3.5vw, 52px); line-height: 1.1; letter-spacing: -.02em; color: var(--ink); opacity: 0; will-change: transform, opacity; white-space: nowrap; pointer-events: none; }
+  .headline .l { grid-column: 1; text-align: right; }
+  .headline .r { grid-column: 3; text-align: left; }
+
+  .after { position: relative; min-height: 70vh; padding: 18vh clamp(20px, 8vw, 140px); background: var(--bg); border-top: 1px solid #ffffff10; }
+  .after p { max-width: 34ch; margin: 0; font-size: clamp(22px, 2.6vw, 36px); line-height: 1.25; letter-spacing: -.01em; color: var(--slate); }
+
+  .debug { position: fixed; z-index: 10; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 14px; border: 1px solid #ffffff22; border-radius: 10px; background: #0b0e1acc; backdrop-filter: blur(8px); font: 11px/1 var(--mono); color: var(--slate); font-variant-numeric: tabular-nums; }
+  .debug input { width: min(52vw, 520px); accent-color: var(--slate); }
+  .debug output { min-width: 21ch; }
+
+  @media (max-width: 720px) { :root { --icon: 60px; } .hint { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    #hero { height: 100vh; height: 100svh; }
+    .hint { display: none; }
+    .app.arrived .halo { animation: none; opacity: .35; transform: scale(1.25); }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
+</script>
+</head>
+<body>
+
+<section id="hero" aria-label="More than a hundred UAE weather stations converge into the Time It app">
+  <div class="pin">
+    <div id="map" aria-hidden="true"></div>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="app" id="app" aria-hidden="true">
+      <span class="halo"></span>
+      <img src="assets/timeit-icon.png" alt="" width="152" height="152" decoding="async">
+    </div>
+    <h1 class="headline" id="headline"><span class="l">Every station.</span><span class="sr"> </span><span class="r">One source.</span></h1>
+    <div class="hud" aria-hidden="true">
+      <span id="hudStage"><b>01</b> Fragmented</span>
+      <span class="rule"></span>
+      <span>Linked <b id="hudLinked">000</b> / <span id="hudTotal">000</span></span>
+    </div>
+    <div class="hint" id="hint" aria-hidden="true">Scroll</div>
+  </div>
+</section>
+
+<section class="after">
+  <!-- Placeholder: the rest of the page continues here. -->
+  <p>The page continues here.</p>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ───────────────────────── configuration ───────────────────────── */
+const CFG = {
+  stationsUrl: 'data/stations.json',
+  // Any OpenMapTiles-schema TileJSON works here (OpenFreeMap needs no key; MapTiler needs ?key=…).
+  tileJson: 'https://tiles.openfreemap.org/planet',
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  fallbackLand: 'data/basemap-fallback.json', // used only when the tile server cannot be reached
+  land: '#3a4560', sea: '#2b3550', road: '#ffffff14',
+  amber: '#e5c46a', green: '#22c55e', core: '#9df0bd', slate: '#c9d3e6', night: '#0b0e1a',
+  pitch: 55, pitchMobile: 35, bearing: -11,
+  particles: 600, particlesMobile: 240,
+  regions: 4,                // k for automatic clustering when stations carry no "region"
+  spring: 0.45,              // perceptual duration (s) of the critically damped scroll follower
+};
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobile = matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 900px)').matches;
+const debug = new URLSearchParams(location.search).has('debug');
+
+/* ───────────────────────── small helpers ───────────────────────── */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+// cubic-bezier(.2,.7,.2,1) as a lookup table: slow, no overshoot.
+const EASE = (() => {
+  const x1 = .2, y1 = .7, x2 = .2, y2 = 1, N = 512, lut = new Float32Array(N + 1);
+  const bz = (a, b, t) => ((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t * t + 3 * a * t;
+  for (let i = 0; i <= N; i++) {
+    const x = i / N; let t = x;
+    for (let k = 0; k < 24; k++) {
+      const d = bz(x1, x2, t) - x;
+      const s = 3 * (1 - 3 * x2 + 3 * x1) * t * t + 2 * (3 * x2 - 6 * x1) * t + 3 * x1;
+      if (Math.abs(d) < 1e-6 || Math.abs(s) < 1e-6) break;
+      t = clamp(t - d / s);
+    }
+    lut[i] = bz(y1, y2, t);
+  }
+  return (x) => { x = clamp(x) * N; const i = Math.min(N - 1, x | 0); return lut[i] + (lut[i + 1] - lut[i]) * (x - i); };
+})();
+const seg = (p, a, b) => EASE((p - a) / (b - a));       // eased 0→1 while p runs a→b
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const $ = (id) => document.getElementById(id);
+
+/* ───────────────────────── data ───────────────────────── */
+async function loadStations() {
+  const raw = await (await fetch(CFG.stationsUrl)).json();
+  const list = (Array.isArray(raw) ? raw : raw.stations || raw.features || []).map((s) => {
+    const g = s.geometry && s.geometry.coordinates, q = s.properties || s;
+    const lng = +(g ? g[0] : s.lng ?? s.lon ?? s.longitude), lat = +(g ? g[1] : s.lat ?? s.latitude);
+    const temp = q.temp_c ?? q.temp ?? q.temperature;
+    return { lng, lat, temp: temp == null ? null : +temp, region: q.region ?? null };
+  }).filter((s) => Number.isFinite(s.lng) && Number.isFinite(s.lat));
+  list.sort((a, b) => a.lng - b.lng);                    // west → east; index = wave order
+  return list;
+}
+
+// Regional bundles come from the data: the "region" field when present, otherwise k-means.
+function buildRegions(st) {
+  const n = st.length;
+  let keys;
+  if (st.every((s) => s.region != null)) keys = st.map((s) => String(s.region));
+  else {
+    const k = Math.min(CFG.regions, n), cosLat = Math.cos(st.reduce((a, s) => a + s.lat, 0) / n * Math.PI / 180);
+    const P = st.map((s) => [s.lng * cosLat, s.lat]);
+    const cen = [P[0].slice()];                            // farthest-point seeding, deterministic
+    while (cen.length < k) {
+      let best = 0, bd = -1;
+      P.forEach((p, i) => { const d = Math.min(...cen.map((c) => Math.hypot(p[0] - c[0], p[1] - c[1]))); if (d > bd) { bd = d; best = i; } });
+      cen.push(P[best].slice());
+    }
+    const asg = new Array(n).fill(0);
+    for (let it = 0; it < 24; it++) {
+      P.forEach((p, i) => { let b = 0, bd = Infinity; cen.forEach((c, j) => { const d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < bd) { bd = d; b = j; } }); asg[i] = b; });
+      cen.forEach((c, j) => { let x = 0, y = 0, m = 0; P.forEach((p, i) => { if (asg[i] === j) { x += p[0]; y += p[1]; m++; } }); if (m) { c[0] = x / m; c[1] = y / m; } });
+    }
+    keys = asg.map(String);
+  }
+  const map = new Map();
+  st.forEach((s, i) => { if (!map.has(keys[i])) map.set(keys[i], []); map.get(keys[i]).push(i); });
+  const regions = [...map.values()].map((idx) => {
+    const lng = idx.reduce((a, i) => a + st[i].lng, 0) / idx.length, lat = idx.reduce((a, i) => a + st[i].lat, 0) / idx.length;
+    return { idx, lng, lat };
+  }).sort((a, b) => a.lng - b.lng);
+  regions.forEach((r, ri) => {
+    const dmax = Math.max(1e-6, ...r.idx.map((i) => Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat)));
+    const spacing = Math.min(2.5, 14 / r.idx.length);       // strands run parallel before they fuse
+    r.idx.forEach((i, rank) => {
+      st[i].r = ri;
+      st[i].near = Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat) / dmax; // 0 = at the node
+      st[i].strand = (rank - (r.idx.length - 1) / 2) * spacing;
+    });
+  });
+  return regions;
+}
+
+/* ───────────────────────── map ───────────────────────── */
+async function buildStyle() {
+  let tiles = false;
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+    tiles = (await fetch(CFG.tileJson, { signal: c.signal })).ok; clearTimeout(t);
+  } catch { tiles = false; }
+  if (!tiles) {
+    let land = { type: 'FeatureCollection', features: [] };
+    try { land = await (await fetch(CFG.fallbackLand)).json(); } catch { /* sea only */ }
+    return { version: 8, sources: { land: { type: 'geojson', data: land } }, layers: [
+      { id: 'sea', type: 'background', paint: { 'background-color': CFG.sea } },
+      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': CFG.land, 'fill-antialias': true } },
+    ] };
+  }
+  const en = ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name:latin']];
+  return { version: 8, glyphs: CFG.glyphs,
+    sources: { omt: { type: 'vector', url: CFG.tileJson } },
+    layers: [
+      { id: 'land', type: 'background', paint: { 'background-color': CFG.land } },
+      { id: 'sea', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': CFG.sea } },
+      { id: 'roads', type: 'line', source: 'omt', 'source-layer': 'transportation',
+        filter: ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false]],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': CFG.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, .5, 9, 1.2] } },
+      { id: 'places', type: 'symbol', source: 'omt', 'source-layer': 'place',
+        filter: ['match', ['get', 'class'], ['city', 'town'], true, false],
+        layout: { 'text-field': en, 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-transform': 'uppercase',
+          'text-letter-spacing': .12, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99], 'text-padding': 14 },
+        paint: { 'text-color': CFG.slate, 'text-opacity': .32 } },
+    ] };
+}
+
+/* ───────────────────────── shaders ───────────────────────── */
+// One float texture holds every beam's state (4 texels per row, one row per station + the unified beam):
+//   0: base.xy, node.xy   1: height, bendToNode, bendToCore, grow   2: halfWidth, bundleGain, seed, labelVis   3: kind
+const GLSL_PATH = /* glsl */`
+  uniform highp sampler2D uData;
+  uniform vec2 uRes;
+  uniform vec2 uCore;
+  uniform float uDpr;
+  vec4 row(float id, int k) { return texelFetch(uData, ivec2(k, int(id + .5)), 0); }
+  vec2 bez(vec2 a, vec2 b, vec2 c, vec2 d, float u) { float v = 1. - u; return v*v*v*a + 3.*v*v*u*b + 3.*v*u*u*c + u*u*u*d; }
+  // The beam is one piece of geometry that bends like a reed: straight → to its regional node → to the core.
+  vec2 pathAt(float t, vec4 A, vec4 B) {
+    vec2 base = A.xy, node = A.zw; float H = B.x;
+    vec2 S = base + vec2(0., -H * t);
+    vec2 R, F;
+    if (t < .5) {
+      float hN = base.y - node.y;
+      R = bez(base, base + vec2(0., -.6 * hN), node + vec2(0., .3 * hN), node, t * 2.);
+      F = R;
+    } else {
+      float u = (t - .5) * 2., d = node.y - uCore.y;
+      R = node + vec2(0., -H * .5 * u);
+      F = bez(node, node + vec2(0., -.3 * d), uCore + vec2(0., .8 * d), uCore, u);
+    }
+    return mix(mix(S, R, B.y), F, B.z);
+  }
+  vec4 toClip(vec2 p) { return vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.); }
+`;
+const ADDITIVE = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };       // alpha stays 0 → light adds onto the map
+const OVER = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+
+const BEAM_VS = GLSL_PATH + /* glsl */`
+  attribute float aId;
+  varying float vT; varying float vSide; varying float vW; varying vec4 vB; varying vec2 vG;
+  void main() {
+    vec4 A = row(aId, 0), B = row(aId, 1), C = row(aId, 2); float kind = row(aId, 3).x;
+    float t = position.x;
+    vec2 p = pathAt(t, A, B), q = pathAt(min(t + .012, 1.), A, B), o = pathAt(max(t - .012, 0.), A, B);
+    vec2 tg = q - o; tg = length(tg) > 1e-4 ? normalize(tg) : vec2(0., -1.);
+    float bundle = B.y * smoothstep(.28, .5, t);
+    float w = C.x * mix(1., 1.5, bundle) * (kind > .5 ? mix(.3, 1., smoothstep(0., .4, t)) : 1.);   // the trunk opens out of the antenna tip
+    vT = t; vSide = position.y; vW = w; vB = B;
+    vG = vec2(mix(1., C.y, bundle) * mix(1., .55, B.z * smoothstep(.82, 1., t)), kind);
+    gl_Position = toClip(p + vec2(-tg.y, tg.x) * position.y * w);
+  }`;
+const BEAM_FS = /* glsl */`
+  precision highp float;
+  uniform vec3 uGreen; uniform vec3 uCoreCol;
+  varying float vT; varying float vSide; varying float vW; varying vec4 vB; varying vec2 vG;
+  void main() {
+    float grow = vB.w; if (grow <= 0.) discard;
+    float px = abs(vSide) * vW;
+    float coreW = max(.55, vW * (vG.y > .5 ? .15 : .125));
+    float core = 1. - smoothstep(coreW * .55, coreW * 1.5, px);
+    float sig = vW * .36;
+    float glow = exp(-px * px / (2. * sig * sig)) * (1. - smoothstep(.75, 1., abs(vSide)));
+    float reveal = 1. - smoothstep(grow - .03, grow, vT);
+    float head = (grow < .995 ? 1. : 0.) * exp(-pow((vT - grow + .03) / .035, 2.));
+    float sky = vG.y > .5 ? 1. : 1. - smoothstep(.5, 1., vT) * (1. - vB.z);      // tops dissolve into the sky until they reach the core
+    float vis = reveal * sky * (vG.y > .5 ? smoothstep(0., .1, vT) : 1.);
+    float a = clamp(core * vis, 0., 1.) * .96;                             // core is laid over, so bundles saturate to green, not white
+    vec3 c = uGreen * glow * (vG.y > .5 ? .8 : .4) * vis * vG.x + uCoreCol * head * glow * .7 * vis + uCoreCol * a;
+    gl_FragColor = vec4(c, a);
+  }`;
+
+const PART_VS = GLSL_PATH + /* glsl */`
+  uniform float uTime;
+  varying float vA;
+  void main() {
+    float id = position.x; vec4 A = row(id, 0), B = row(id, 1); float kind = row(id, 3).x;
+    float t = fract(position.y + uTime * position.z);
+    vec2 p = pathAt(t, A, B);
+    float flow = kind > .5 ? smoothstep(.6, 1., B.w) : B.y;        // data starts to flow once a beam is converging
+    vA = flow * smoothstep(0., .06, t) * (1. - smoothstep(.93, 1., t)) * step(t, B.w);
+    gl_PointSize = (kind > .5 ? 3. : 2.4) * uDpr;
+    gl_Position = toClip(p);
+  }`;
+const PART_FS = /* glsl */`
+  precision highp float;
+  uniform vec3 uCoreCol; varying float vA;
+  void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(uCoreCol * (1. - smoothstep(.3, 1., d)) * vA * .7, 0.); }`;
+
+const GROUND_VS = GLSL_PATH + /* glsl */`
+  attribute float aId; varying vec2 vP; varying vec3 vS;
+  void main() {
+    vec4 A = row(aId, 0), B = row(aId, 1), C = row(aId, 2);
+    vP = position.xy * 26.; vS = vec3(B.w, C.z, C.x);
+    gl_Position = toClip(A.xy + vP);
+  }`;
+const GROUND_FS = /* glsl */`
+  precision highp float;
+  uniform vec3 uGreen; uniform vec3 uAmber; uniform vec3 uSlate; uniform float uTime; uniform float uSquash;
+  varying vec2 vP; varying vec3 vS;
+  void main() {
+    float grow = vS.x, s = vS.y, r = length(vP);
+    // idle flicker, out of sync per station, with the odd dropout; it settles once the station is linked
+    float fl = .74 + .26 * sin(uTime * (.7 + 1.9 * s) + s * 61.);
+    fl *= 1. - .55 * step(.975, sin(uTime * (.23 + .41 * s) + s * 17.));
+    fl = mix(fl, .55, smoothstep(0., .3, grow));
+    vec3 c = uAmber * (1. - smoothstep(1.1, 2.1, r)) * .62 * fl;
+    vec2 e = vec2(vP.x, vP.y / uSquash); float re = length(e);           // a circle on the ground, seen at the camera pitch
+    c += uGreen * exp(-re * re / 98.) * .5 * smoothstep(0., .5, grow);   // glow pool at the foot of the beam
+    float ring = 4. + 13. * smoothstep(0., .6, grow);
+    c += uSlate * (1. - smoothstep(.4, 1.1, abs(re - ring))) * .3 * smoothstep(0., .08, grow) * (1. - smoothstep(.25, .6, grow));
+    gl_FragColor = vec4(c * (1. - smoothstep(22., 26., r)), 0.);
+  }`;
+
+const LABEL_VS = GLSL_PATH + /* glsl */`
+  attribute float aId; uniform vec2 uCell; uniform vec2 uGrid; varying vec2 vUv; varying float vA;
+  void main() {
+    vec4 A = row(aId, 0), B = row(aId, 1), C = row(aId, 2);
+    float col = mod(aId, uGrid.x), rw = floor(aId / uGrid.x);
+    vUv = (vec2(col, rw) + position.xy) / uGrid;
+    vA = C.w * (1. - smoothstep(0., .45, B.w));                           // fades as its beam turns on
+    vec2 p = floor((A.xy + vec2(7., -uCell.y * .5)) * uDpr + .5) / uDpr;   // snapped to device pixels
+    gl_Position = toClip(p + position.xy * uCell);
+  }`;
+const LABEL_FS = /* glsl */`
+  precision highp float;
+  uniform sampler2D uAtlas; uniform vec3 uAmber; varying vec2 vUv; varying float vA;
+  void main() { float a = texture2D(uAtlas, vUv).a * vA * .78; gl_FragColor = vec4(uAmber * a, a); }`;
+
+const VEIL_VS = `void main(){ gl_Position = vec4(position.xy, 0., 1.); }`;
+const VEIL_FS = /* glsl */`
+  precision highp float;
+  uniform vec2 uPx; uniform vec3 uNight; uniform float uDim; uniform float uSky;
+  void main() {
+    float y = gl_FragCoord.y / uPx.y;                                     // 0 bottom → 1 top
+    float a = clamp(uDim + uSky * smoothstep(.5, .98, y) * .8, 0., .94);
+    gl_FragColor = vec4(uNight * a, a);
+  }`;
+
+/* ───────────────────────── satellite (wireframe relay at the point of convergence) ───────────────────────── */
+// Geometry ported from the supplied satellite.js: lathe body, antenna, two six-cell solar wings.
+function satelliteGeometry() {
+  const TAU = Math.PI * 2, T = [], L = [];
+  const tri = (a, b, c) => T.push(...a, ...b, ...c), quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); }, line = (a, b) => L.push(...a, ...b);
+  function lathe(profile, sg, phase = 0) {
+    const rings = profile.map(([z, r]) => Array.from({ length: sg }, (_, j) => { const a = phase + (j / sg) * TAU; return [r * Math.cos(a), r * Math.sin(a), z]; }));
+    rings.forEach((ring, i) => { for (let j = 0; j < sg; j++) { const k = (j + 1) % sg; if (profile[i][1] > 0) line(ring[j], ring[k]); const nx = rings[i + 1]; if (nx) { quad(ring[j], ring[k], nx[k], nx[j]); line(ring[j], nx[j]); } } });
+  }
+  function box(a, b) {
+    const lo = a.map((v, i) => Math.min(v, b[i])), hi = a.map((v, i) => Math.max(v, b[i]));
+    const p = (n) => [n & 1 ? hi[0] : lo[0], n & 2 ? hi[1] : lo[1], n & 4 ? hi[2] : lo[2]];
+    for (const f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]) quad(...f.map(p));
+    for (const [m, n] of [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]) line(p(m), p(n));
+  }
+  const rect = (x0, z0, x1, z1, y) => { const a = [x0, y, z0], b = [x1, y, z0], c = [x1, y, z1], d = [x0, y, z1]; line(a, b); line(b, c); line(c, d); line(d, a); };
+  lathe([[-1.42,0],[-1.42,.09],[-1.34,.12],[-1.30,.30],[-1.20,.46],[-1.02,.56],[-.82,.58],[-.62,.52],[-.44,.42],[.14,.42],[.32,.54],[.52,.64],[.74,.66],[.92,.58],[1.04,.44],[1.10,.24],[1.10,0]], 14, .11);
+  lathe([[1.06,0],[1.06,.16],[1.16,.16],[1.16,.11],[1.36,.095],[1.42,.075],[3.15,.014],[3.15,0]], 8);
+  const xi = .8, xo = 4.75, hz = .46, zc = -.15, t = .035, g = .035, cols = 6, cw = (xo - xi) / cols;
+  for (const s of [-1, 1]) {
+    box([s * xi, -t, zc - hz], [s * xo, t, zc + hz]); box([s * .3, -.05, zc - .07], [s * xi, .05, zc + .07]);
+    for (let c = 0; c < cols; c++) for (let r = 0; r < 2; r++) {
+      const x0 = s * (xi + c * cw + g), x1 = s * (xi + (c + 1) * cw - g), z0 = zc - hz + r * hz + g, z1 = zc - hz + (r + 1) * hz - g;
+      rect(x0, z0, x1, z1, t); rect(x0, z0, x1, z1, -t);
+    }
+  }
+  return { tris: new Float32Array(T), lines: new Float32Array(L) };
+}
+
+/* ───────────────────────── boot ───────────────────────── */
+const pin = document.querySelector('.pin'), hero = $('hero'), canvas = $('fx');
+const appEl = $('app'), headEl = $('headline'), hintEl = $('hint');
+
+const [stations, style] = await Promise.all([loadStations(), buildStyle()]);
+const N = stations.length, U = N;                         // row U is the unified beam
+const regions = buildRegions(stations);
+$('hudTotal').textContent = String(N).padStart(3, '0');
+
+const lngs = stations.map((s) => s.lng), lats = stations.map((s) => s.lat);
+const bounds = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
+const centre = [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
+const lngSpan = Math.max(1e-6, bounds[1][0] - bounds[0][0]);
+
+// Per-station timing, all derived from the data (rank west→east, distance to its node), never from positions.
+const LEAD = Math.min(12, Math.floor(N / 4));             // a visible lead group wakes first, then the network follows
+stations.forEach((s, i) => {
+  s.seed = hash(i + 1);
+  const x = (s.lng - bounds[0][0]) / lngSpan;
+  const w = i < LEAD ? (i / Math.max(1, LEAD)) * .2 : .27 + .73 * x;
+  s.wake = .2 + clamp(w + (hash(i * 7 + 3) - .5) * .035) * .175;          // beam rises over .07 of scroll after this
+  s.bend = .45 + .075 * s.near + (hash(i * 13 + 5) - .5) * .01;           // nearest beams reach the node first
+  s.tall = .82 + .36 * hash(i * 5 + 11);
+});
+regions.forEach((r, i) => {
+  const d = Math.hypot(r.lng - centre[0], r.lat - centre[1]);
+  r.d = d; r.n = r.idx.length;
+});
+const rOrder = regions.map((r, i) => i).sort((a, b) => regions[a].d - regions[b].d);
+rOrder.forEach((ri, k) => { regions[ri].merge = .6 + .045 * (k / Math.max(1, regions.length - 1)); });
+
+const map = new maplibregl.Map({
+  container: 'map', style, interactive: false, attributionControl: { compact: true },
+  center: centre, zoom: 5.5, maxPitch: 60, fadeDuration: 0, renderWorldCopies: false,
+});
+
+/* three.js overlay: one canvas, six draw calls */
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+renderer.setClearColor(0x000000, 0);
+renderer.autoClear = true;
+const scene = new THREE.Scene();
+const cam = new THREE.OrthographicCamera(0, 1, 0, 1, .1, 4000); cam.position.z = 2000;
+
+const ROWS = N + 1, data = new Float32Array(ROWS * 16);
+const dataTex = new THREE.DataTexture(data, 4, ROWS, THREE.RGBAFormat, THREE.FloatType);
+dataTex.minFilter = dataTex.magFilter = THREE.NearestFilter; dataTex.generateMipmaps = false;
+
+const col = (h) => new THREE.Color(h).convertLinearToSRGB();   // keep authored sRGB values exact in raw shaders
+const shared = {
+  uData: { value: dataTex }, uRes: { value: new THREE.Vector2(1, 1) }, uCore: { value: new THREE.Vector2() }, uDpr: { value: 1 },
+  uTime: { value: 0 }, uGreen: { value: col(CFG.green) }, uCoreCol: { value: col(CFG.core) }, uAmber: { value: col(CFG.amber) }, uSlate: { value: col(CFG.slate) },
+};
+const mat = (vs, fs, blend, extra = {}) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...extra }, side: THREE.DoubleSide, ...blend });
+const add = (obj, order) => { obj.frustumCulled = false; obj.renderOrder = order; scene.add(obj); return obj; };
+const ids = (n) => new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1);
+
+// veil: dims the map and deepens the sky, drawn in the same canvas
+const veilU = { uPx: { value: new THREE.Vector2(1, 1) }, uNight: { value: col(CFG.night) }, uDim: { value: 0 }, uSky: { value: 0 } };
+{
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  add(new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VEIL_VS, fragmentShader: VEIL_FS, uniforms: veilU, ...OVER })), 0);
+}
+// ground: station dot, glow pool, link ring
+const groundU = { uSquash: { value: 1 } };
+{
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aId', ids(N)); g.instanceCount = N;
+  add(new THREE.Mesh(g, mat(GROUND_VS, GROUND_FS, ADDITIVE, groundU)), 1);
+}
+// labels: one atlas, one draw
+const CELL = [50, 14], GRID = [8, Math.ceil(N / 8)];
+const atlas = (() => {
+  const s = 2, c = document.createElement('canvas'); c.width = CELL[0] * GRID[0] * s; c.height = CELL[1] * GRID[1] * s;
+  const x = c.getContext('2d'); x.scale(s, s);
+  x.font = `500 10px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace`;
+  x.textBaseline = 'middle'; x.fillStyle = '#fff';
+  try { x.letterSpacing = '0.4px'; } catch {}
+  stations.forEach((st, i) => { if (st.temp == null) return; x.fillText(st.temp.toFixed(1) + '°', (i % GRID[0]) * CELL[0] + 1, Math.floor(i / GRID[0]) * CELL[1] + CELL[1] / 2 + .5); });
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  return t;
+})();
+{
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aId', ids(N)); g.instanceCount = N;
+  add(new THREE.Mesh(g, mat(LABEL_VS, LABEL_FS, OVER, { uAtlas: { value: atlas }, uCell: { value: new THREE.Vector2(...CELL) }, uGrid: { value: new THREE.Vector2(...GRID) } })), 2);
+}
+// satellite
+const sat = new THREE.Group(); sat.renderOrder = 3; scene.add(sat);
+const satFill = new THREE.MeshBasicMaterial({ color: 0x0d1120, transparent: true, opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
+const satLine = new THREE.LineBasicMaterial({ color: CFG.slate, transparent: true, opacity: 0 });
+{
+  const geo = satelliteGeometry(), inner = new THREE.Group();
+  const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.BufferAttribute(geo.tris, 3));
+  const gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.BufferAttribute(geo.lines, 3));
+  const m = new THREE.Mesh(gt, satFill), l = new THREE.LineSegments(gl, satLine);
+  m.renderOrder = 3; l.renderOrder = 4; m.frustumCulled = l.frustumCulled = false;
+  inner.rotation.x = Math.PI / 2;                          // antenna (model +Z) points up the screen, toward the app
+  inner.add(m, l); sat.add(inner);
+}
+// beams: every station plus the unified beam, one instanced ribbon
+{
+  const SEG = 44, pos = [], idx = [];
+  for (let i = 0; i <= SEG; i++) { pos.push(i / SEG, -1, 0, i / SEG, 1, 0); if (i < SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx);
+  g.setAttribute('aId', ids(ROWS)); g.instanceCount = ROWS;
+  add(new THREE.Mesh(g, mat(BEAM_VS, BEAM_FS, OVER)), 5);
+}
+// particles: capped, one draw
+{
+  const cap = isMobile ? CFG.particlesMobile : CFG.particles, trunk = Math.round(cap * .1), per = cap - trunk, p = new Float32Array(cap * 3);
+  for (let i = 0; i < cap; i++) {
+    const id = i < per ? i % N : U;
+    p[i * 3] = id; p[i * 3 + 1] = hash(i * 3.3 + 1); p[i * 3 + 2] = id === U ? .16 + .05 * hash(i + 9) : .085 + .035 * hash(i * 1.7 + 4);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  add(new THREE.Points(g, mat(PART_VS, PART_FS, ADDITIVE)), 6);
+}
+
+/* ───────────────────────── layout ───────────────────────── */
+let W = 1, H = 1, base = { center: centre, zoom: 5.5 }, pitchMax = CFG.pitch, coreY = 0, iconY = 0, lastK = -1, dirty = true;
+const labelVis = new Float32Array(N);
+
+function layout() {
+  W = pin.clientWidth; H = pin.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2);
+  renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+  shared.uRes.value.set(W, H); shared.uDpr.value = dpr; veilU.uPx.value.set(W * dpr, H * dpr);
+  cam.right = W; cam.bottom = H; cam.updateProjectionMatrix();
+  map.resize();
+  pitchMax = isMobile ? CFG.pitchMobile : CFG.pitch;
+  const pad = { top: H * .16, bottom: H * .14, left: W * .07, right: W * .07 };
+  map.jumpTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+  const c = map.cameraForBounds(bounds, { padding: pad });
+  base = c ? { center: c.center, zoom: c.zoom } : { center: centre, zoom: 5.5 };
+  const icon = appEl.getBoundingClientRect(), pr = pin.getBoundingClientRect(), hl = headEl.getBoundingClientRect();
+  iconY = icon.top - pr.top + icon.height / 2 + appEl.offsetHeight / 2 - 3;   // the trunk stops at the icon's lower edge
+  coreY = Math.max(H * .45, hl.bottom - pr.top + 110);
+  declutter(); lastK = -1; dirty = true;
+}
+// Labels that would collide at the flat framing are left as bare dots; pure Mercator math, no camera needed.
+function declutter() {
+  const scale = 512 * Math.pow(2, base.zoom), my = (lat) => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+  const dots = stations.map((s) => [s.lng / 360 * scale, -my(s.lat) / (2 * Math.PI) * scale]);
+  const kept = [], order = stations.map((_, i) => i).sort((a, b) => stations[a].seed - stations[b].seed);
+  labelVis.fill(0);
+  for (const i of order) {
+    const s = stations[i]; if (s.temp == null) continue;
+    const x = s.lng / 360 * scale, y = -my(s.lat) / (2 * Math.PI) * scale, box = [x - 6, y - 9, x + 46, y + 9];
+    if (kept.some((k) => box[0] < k[2] && box[2] > k[0] && box[1] < k[3] && box[3] > k[1])) continue;
+    if (dots.some((d, j) => j !== i && d[0] > x + 4 && d[0] < x + 44 && d[1] > y - 7 && d[1] < y + 7)) continue;  // never print over a neighbour
+    kept.push(box); labelVis[i] = 1;
+  }
+}
+
+/* ───────────────────────── frame ───────────────────────── */
+const STAGES = ['Fragmented', 'Awakening', 'Converging', 'Single source of truth'];
+let stageShown = -1, linkedShown = -1, arrived = false;
+const node = regions.map(() => ({ x: 0, y: 0 })), SAT_TILT = .42;
+
+function setCamera(p) {
+  const k = seg(p, .2, .4);
+  if (k === lastK) return;
+  lastK = k;
+  map.jumpTo({ center: base.center, zoom: base.zoom - .3 * k, pitch: pitchMax * k, bearing: CFG.bearing * k,
+    padding: { top: H * .52 * k, bottom: 0, left: 0, right: 0 } });
+  map.redraw();                                             // paint the map in this same frame so the overlay never lags it
+}
+
+function frame(p, time) {
+  setCamera(p);
+  const pitch = map.getPitch() * Math.PI / 180, sinP = Math.sin(pitch), sinMax = Math.sin(pitchMax * Math.PI / 180);
+  const lift = sinP / sinMax;                               // beams have no height when seen from straight above
+  const cg = map.project(centre), cx = cg.x;
+  const cy = lerp(cg.y, coreY, lift);
+  const sc = clamp(W / 62, 10, 21), tiltC = Math.cos(SAT_TILT);
+  const footY = cy + 1.42 * sc * tiltC * lift, tipY = cy - 3.15 * sc * tiltC;   // beams feed the foot of the body; one beam leaves the antenna
+  shared.uCore.value.set(cx, footY);
+  const cg2 = map.project([centre[0] + .05, centre[1]]);
+  const eC = Math.hypot(cg2.x - cg.x, cg2.y - cg.y) / .05 || 1;
+  const hCore = (cg.y - coreY - 1.42 * sc * tiltC) / (eC * sinMax);            // altitude of the convergence point, in ground units
+
+  // station bases, re-projected every frame
+  let linked = 0;
+  for (let i = 0; i < N; i++) {
+    const s = stations[i], a = map.project([s.lng, s.lat]), b = map.project([s.lng + .05, s.lat]);
+    s.x = a.x; s.y = a.y; s.e = Math.hypot(b.x - a.x, b.y - a.y) / .05;   // local ground scale → perspective-true height
+  }
+  regions.forEach((r, ri) => {
+    const a = map.project([r.lng, r.lat]), b = map.project([r.lng + .05, r.lat]), e = Math.hypot(b.x - a.x, b.y - a.y) / .05;
+    let top = Infinity; for (const i of r.idx) top = Math.min(top, stations[i].y);
+    const y = Math.min(a.y - e * hCore * .3 * sinP, lerp(a.y, top - 20, lift));
+    node[ri].x = a.x; node[ri].y = Math.max(y, cy + (a.y - cy) * .3);
+    r.m2 = seg(p, r.merge, r.merge + .105);
+    r.gain = Math.min(1, 5 / r.n);
+  });
+  for (let i = 0; i < N; i++) {
+    const s = stations[i], r = regions[s.r], o = i * 16;
+    const grow = seg(p, s.wake, s.wake + .07), m1 = seg(p, s.bend, s.bend + .095), m2 = r.m2;
+    if (grow > .5) linked++;
+    data[o] = s.x; data[o + 1] = s.y;
+    data[o + 2] = node[s.r].x + s.strand * (1 - m2); data[o + 3] = node[s.r].y;
+    data[o + 4] = s.e * hCore * s.tall * sinP; data[o + 5] = m1; data[o + 6] = m2; data[o + 7] = grow;
+    data[o + 8] = isMobile ? 5 : 8.5; data[o + 9] = r.gain; data[o + 10] = s.seed; data[o + 11] = labelVis[i];
+    data[o + 12] = 0;
+  }
+  const gU = seg(p, .75, .875), o = U * 16;
+  data[o] = cx; data[o + 1] = tipY; data[o + 2] = cx; data[o + 3] = tipY;
+  data[o + 4] = Math.max(0, tipY - iconY); data[o + 5] = 0; data[o + 6] = 0; data[o + 7] = gU;
+  data[o + 8] = isMobile ? 20 : 26; data[o + 9] = 1; data[o + 10] = .5; data[o + 11] = 0; data[o + 12] = 1;
+  dataTex.needsUpdate = true;
+
+  shared.uTime.value = time;
+  groundU.uSquash.value = Math.max(.3, Math.cos(pitch));
+  veilU.uDim.value = .6 * seg(p, .45, .75);                 // the map falls to about 40 %
+  veilU.uSky.value = seg(p, .2, .45);
+
+  const sa = seg(p, .5, .66);
+  sat.visible = sa > .001;
+  if (sat.visible) {
+    sat.position.set(cx, cy, 0); sat.scale.setScalar(sc * lerp(.94, 1, sa));
+    sat.rotation.set(-SAT_TILT, lerp(-.5, .28, clamp((p - .5) / .5)), 0);        // a slow quarter-turn across the scroll, nothing more
+    satFill.opacity = sa; satLine.opacity = .78 * sa;
+  }
+  renderer.render(scene, cam);
+
+  // DOM: icon, headline, HUD (written only when values change)
+  const pre = seg(p, .75, .82), hit = seg(p, .865, .93), ia = .28 * pre + .72 * hit;
+  appEl.style.opacity = ia.toFixed(3);
+  appEl.style.transform = `scale(${(lerp(.8, .86, pre) + .14 * hit).toFixed(4)})`;
+  const nowArrived = p > .875;
+  if (nowArrived !== arrived) { arrived = nowArrived; appEl.classList.toggle('arrived', arrived); }
+  const ha = seg(p, .915, .985);
+  headEl.style.opacity = ha.toFixed(3);
+  headEl.style.transform = `translate3d(0, ${((1 - ha) * 8).toFixed(2)}px, 0)`;
+  hintEl.style.opacity = (.6 * (1 - seg(p, .01, .06))).toFixed(3);
+  const stage = p < .2 ? 0 : p < .45 ? 1 : p < .75 ? 2 : 3;
+  if (stage !== stageShown) { stageShown = stage; $('hudStage').innerHTML = `<b>0${stage + 1}</b> ${STAGES[stage]}`; }
+  if (linked !== linkedShown) { linkedShown = linked; $('hudLinked').textContent = String(linked).padStart(3, '0'); }
+}
+
+/* ───────────────────────── scroll → spring → frame ───────────────────────── */
+// Scroll sets the target; a critically damped spring (no overshoot, velocity carried) follows it.
+const scrollTarget = () => { const range = hero.offsetHeight - H; return range > 0 ? clamp((window.scrollY - hero.offsetTop) / range) : 1; };
+let x = reduceMotion ? 1 : 0, v = 0, forced = null, visible = true, last = 0, raf = 0, fps = 0;
+const omega = 2 * Math.PI / CFG.spring;
+
+function tick(now) {
+  raf = 0;
+  const dt = last ? Math.min((now - last) / 1000, .05) : 0; last = now;
+  if (dt > 0) fps = lerp(fps || 1 / dt, 1 / dt, .08);
+  const target = forced ?? scrollTarget();
+  if (forced != null) { x = forced; v = 0; }
+  else {
+    const d = x - target, e = Math.exp(-omega * dt), c = v + omega * d;
+    x = target + (d + c * dt) * e; v = (v - c * omega * dt) * e;
+    if (Math.abs(x - target) < 1e-5 && Math.abs(v) < 1e-5) { x = target; v = 0; }
+  }
+  frame(clamp(x), now / 1000);
+  if (debugUI) debugUI(clamp(x));
+  if (visible) raf = requestAnimationFrame(tick);
+}
+const kick = () => { if (!raf && visible && !reduceMotion) { last = 0; raf = requestAnimationFrame(tick); } };
+const still = () => frame(1, 0);                            // reduced motion: the converged state, as a still
+
+let debugUI = null;
+if (debug && !reduceMotion) {
+  const el = document.createElement('div'); el.className = 'debug';
+  el.innerHTML = `<input type="range" min="0" max="1" step="0.001" value="0" aria-label="Scroll progress"><output></output>`;
+  document.body.append(el);
+  const input = el.firstChild, out = el.lastChild; let own = false;
+  input.addEventListener('input', () => { own = true; window.scrollTo(0, hero.offsetTop + input.value * (hero.offsetHeight - H)); });
+  input.addEventListener('change', () => { own = false; });
+  debugUI = (p) => { if (!own) input.value = p; out.textContent = `p ${p.toFixed(3)} · s${stageShown + 1} · ${Math.round(fps)} fps`; };
+}
+
+new ResizeObserver(() => { layout(); reduceMotion ? still() : kick(); }).observe(pin);
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; kick(); }).observe(pin);
+map.on('load', () => { layout(); reduceMotion ? still() : kick(); });
+if (reduceMotion) map.on('idle', still);
+layout();
+if (reduceMotion) still(); else { x = scrollTarget(); kick(); }
+
+// Hook for tests and tooling: __timeit.set(0.6) freezes progress, __timeit.set(null) hands it back to scroll.
+window.__timeit = { set(p) { forced = p == null ? null : clamp(+p); if (reduceMotion) still(); else kick(); }, get progress() { return x; }, get fps() { return fps; }, stations: N, regions: regions.length };
+</script>
+<noscript><p style="padding:24px">Every station. One source.</p></noscript>
+</body>
+</html>

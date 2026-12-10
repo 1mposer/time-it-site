@@ -1,0 +1,1109 @@
+{
+ "meta": {
+  "placeholder": true,
+  "note": "Synthetic seed data. Replace with real stations; only lng/lat are required. temp_c is shown as the label; region is optional (stations are clustered automatically when it is missing).",
+  "count": 110
+ },
+ "stations": [
+  {
+   "id": "TI-001",
+   "name": "Placeholder station 001",
+   "lng": 51.774,
+   "lat": 24.071,
+   "elevation_m": 18,
+   "temp_c": 34,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-002",
+   "name": "Placeholder station 002",
+   "lng": 51.8037,
+   "lat": 23.9975,
+   "elevation_m": 32,
+   "temp_c": 36,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-003",
+   "name": "Placeholder station 003",
+   "lng": 51.8852,
+   "lat": 23.9046,
+   "elevation_m": 11,
+   "temp_c": 38.4,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-004",
+   "name": "Placeholder station 004",
+   "lng": 52.029,
+   "lat": 23.9204,
+   "elevation_m": 25,
+   "temp_c": 36.7,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-005",
+   "name": "Placeholder station 005",
+   "lng": 52.575,
+   "lat": 24.2938,
+   "elevation_m": 25,
+   "temp_c": 35.1,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-006",
+   "name": "Placeholder station 006",
+   "lng": 53.1598,
+   "lat": 23.9595,
+   "elevation_m": 39,
+   "temp_c": 34.6,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-007",
+   "name": "Placeholder station 007",
+   "lng": 53.3638,
+   "lat": 23.4928,
+   "elevation_m": 202,
+   "temp_c": 44.4,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-008",
+   "name": "Placeholder station 008",
+   "lng": 53.4101,
+   "lat": 23.0745,
+   "elevation_m": 124,
+   "temp_c": 43.4,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-009",
+   "name": "Placeholder station 009",
+   "lng": 53.4695,
+   "lat": 23.989,
+   "elevation_m": 35,
+   "temp_c": 35.7,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-010",
+   "name": "Placeholder station 010",
+   "lng": 53.4804,
+   "lat": 23.5746,
+   "elevation_m": 99,
+   "temp_c": 44.3,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-011",
+   "name": "Placeholder station 011",
+   "lng": 53.5599,
+   "lat": 22.8903,
+   "elevation_m": 150,
+   "temp_c": 46.3,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-012",
+   "name": "Placeholder station 012",
+   "lng": 53.5627,
+   "lat": 24.0022,
+   "elevation_m": 13,
+   "temp_c": 36.7,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-013",
+   "name": "Placeholder station 013",
+   "lng": 53.7176,
+   "lat": 24.0117,
+   "elevation_m": 17,
+   "temp_c": 36.7,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-014",
+   "name": "Placeholder station 014",
+   "lng": 53.9214,
+   "lat": 24.0013,
+   "elevation_m": 18,
+   "temp_c": 37.2,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-015",
+   "name": "Placeholder station 015",
+   "lng": 53.9439,
+   "lat": 23.2943,
+   "elevation_m": 117,
+   "temp_c": 43.4,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-016",
+   "name": "Placeholder station 016",
+   "lng": 54.0102,
+   "lat": 24.0636,
+   "elevation_m": 3,
+   "temp_c": 34.3,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-017",
+   "name": "Placeholder station 017",
+   "lng": 54.0132,
+   "lat": 24.1129,
+   "elevation_m": 23,
+   "temp_c": 35.6,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-018",
+   "name": "Placeholder station 018",
+   "lng": 54.0561,
+   "lat": 23.1699,
+   "elevation_m": 174,
+   "temp_c": 44.2,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-019",
+   "name": "Placeholder station 019",
+   "lng": 54.0655,
+   "lat": 23.3964,
+   "elevation_m": 93,
+   "temp_c": 42.7,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-020",
+   "name": "Placeholder station 020",
+   "lng": 54.1003,
+   "lat": 24.0752,
+   "elevation_m": 8,
+   "temp_c": 35.1,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-021",
+   "name": "Placeholder station 021",
+   "lng": 54.364,
+   "lat": 24.1979,
+   "elevation_m": 21,
+   "temp_c": 34.4,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-022",
+   "name": "Placeholder station 022",
+   "lng": 54.3676,
+   "lat": 24.0198,
+   "elevation_m": 13,
+   "temp_c": 35.5,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-023",
+   "name": "Placeholder station 023",
+   "lng": 54.3852,
+   "lat": 24.4578,
+   "elevation_m": 10,
+   "temp_c": 33.9,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-024",
+   "name": "Placeholder station 024",
+   "lng": 54.3893,
+   "lat": 23.6073,
+   "elevation_m": 141,
+   "temp_c": 46.7,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-025",
+   "name": "Placeholder station 025",
+   "lng": 54.4596,
+   "lat": 23.6698,
+   "elevation_m": 160,
+   "temp_c": 44.8,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-026",
+   "name": "Placeholder station 026",
+   "lng": 54.4837,
+   "lat": 24.0214,
+   "elevation_m": 9,
+   "temp_c": 35.4,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-027",
+   "name": "Placeholder station 027",
+   "lng": 54.5568,
+   "lat": 24.4093,
+   "elevation_m": 13,
+   "temp_c": 37,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-028",
+   "name": "Placeholder station 028",
+   "lng": 54.5878,
+   "lat": 23.3651,
+   "elevation_m": 182,
+   "temp_c": 44,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-029",
+   "name": "Placeholder station 029",
+   "lng": 54.5972,
+   "lat": 24.4655,
+   "elevation_m": 5,
+   "temp_c": 34.3,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-030",
+   "name": "Placeholder station 030",
+   "lng": 54.6448,
+   "lat": 24.5445,
+   "elevation_m": 2,
+   "temp_c": 36.8,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-031",
+   "name": "Placeholder station 031",
+   "lng": 54.6602,
+   "lat": 22.8466,
+   "elevation_m": 100,
+   "temp_c": 44.9,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-032",
+   "name": "Placeholder station 032",
+   "lng": 54.6689,
+   "lat": 24.0767,
+   "elevation_m": 19,
+   "temp_c": 37.9,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-033",
+   "name": "Placeholder station 033",
+   "lng": 54.6697,
+   "lat": 24.3169,
+   "elevation_m": 17,
+   "temp_c": 34.3,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-034",
+   "name": "Placeholder station 034",
+   "lng": 54.6956,
+   "lat": 24.4695,
+   "elevation_m": 90,
+   "temp_c": 38.2,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-035",
+   "name": "Placeholder station 035",
+   "lng": 54.7176,
+   "lat": 24.7979,
+   "elevation_m": 106,
+   "temp_c": 39.3,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-036",
+   "name": "Placeholder station 036",
+   "lng": 54.7224,
+   "lat": 24.4276,
+   "elevation_m": 6,
+   "temp_c": 35.5,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-037",
+   "name": "Placeholder station 037",
+   "lng": 54.7422,
+   "lat": 24.5313,
+   "elevation_m": 23,
+   "temp_c": 33.1,
+   "region": "abu-dhabi",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-038",
+   "name": "Placeholder station 038",
+   "lng": 54.809,
+   "lat": 24.7189,
+   "elevation_m": 48,
+   "temp_c": 40.6,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-039",
+   "name": "Placeholder station 039",
+   "lng": 54.8912,
+   "lat": 23.3997,
+   "elevation_m": 174,
+   "temp_c": 44.6,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-040",
+   "name": "Placeholder station 040",
+   "lng": 54.9487,
+   "lat": 24.7207,
+   "elevation_m": 91,
+   "temp_c": 41.9,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-041",
+   "name": "Placeholder station 041",
+   "lng": 54.955,
+   "lat": 24.9096,
+   "elevation_m": 54,
+   "temp_c": 36.3,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-042",
+   "name": "Placeholder station 042",
+   "lng": 55.0255,
+   "lat": 24.9401,
+   "elevation_m": 37,
+   "temp_c": 37.6,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-043",
+   "name": "Placeholder station 043",
+   "lng": 55.0479,
+   "lat": 24.8765,
+   "elevation_m": 18,
+   "temp_c": 34.3,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-044",
+   "name": "Placeholder station 044",
+   "lng": 55.0506,
+   "lat": 24.4627,
+   "elevation_m": 115,
+   "temp_c": 38.9,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-045",
+   "name": "Placeholder station 045",
+   "lng": 55.0909,
+   "lat": 24.8933,
+   "elevation_m": 26,
+   "temp_c": 36.7,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-046",
+   "name": "Placeholder station 046",
+   "lng": 55.1247,
+   "lat": 24.8572,
+   "elevation_m": 14,
+   "temp_c": 36,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-047",
+   "name": "Placeholder station 047",
+   "lng": 55.1624,
+   "lat": 24.8923,
+   "elevation_m": 52,
+   "temp_c": 35.1,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-048",
+   "name": "Placeholder station 048",
+   "lng": 55.1736,
+   "lat": 25.078,
+   "elevation_m": 20,
+   "temp_c": 34.9,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-049",
+   "name": "Placeholder station 049",
+   "lng": 55.2265,
+   "lat": 24.9442,
+   "elevation_m": 12,
+   "temp_c": 36.1,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-050",
+   "name": "Placeholder station 050",
+   "lng": 55.2463,
+   "lat": 25.1667,
+   "elevation_m": 21,
+   "temp_c": 37.6,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-051",
+   "name": "Placeholder station 051",
+   "lng": 55.2541,
+   "lat": 24.3829,
+   "elevation_m": 73,
+   "temp_c": 41.1,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-052",
+   "name": "Placeholder station 052",
+   "lng": 55.2694,
+   "lat": 25.0286,
+   "elevation_m": 21,
+   "temp_c": 35.9,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-053",
+   "name": "Placeholder station 053",
+   "lng": 55.2886,
+   "lat": 25.1298,
+   "elevation_m": 16,
+   "temp_c": 34.6,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-054",
+   "name": "Placeholder station 054",
+   "lng": 55.3239,
+   "lat": 25.0896,
+   "elevation_m": 55,
+   "temp_c": 38,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-055",
+   "name": "Placeholder station 055",
+   "lng": 55.3284,
+   "lat": 24.8733,
+   "elevation_m": 59,
+   "temp_c": 38.4,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-056",
+   "name": "Placeholder station 056",
+   "lng": 55.34,
+   "lat": 24.3698,
+   "elevation_m": 117,
+   "temp_c": 41.5,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-057",
+   "name": "Placeholder station 057",
+   "lng": 55.3534,
+   "lat": 25.2571,
+   "elevation_m": 39,
+   "temp_c": 36.1,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-058",
+   "name": "Placeholder station 058",
+   "lng": 55.403,
+   "lat": 25.3223,
+   "elevation_m": 25,
+   "temp_c": 37.5,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-059",
+   "name": "Placeholder station 059",
+   "lng": 55.4063,
+   "lat": 25.2533,
+   "elevation_m": 51,
+   "temp_c": 36.2,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-060",
+   "name": "Placeholder station 060",
+   "lng": 55.4341,
+   "lat": 24.8919,
+   "elevation_m": 47,
+   "temp_c": 36.2,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-061",
+   "name": "Placeholder station 061",
+   "lng": 55.4436,
+   "lat": 25.2924,
+   "elevation_m": 52,
+   "temp_c": 37.9,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-062",
+   "name": "Placeholder station 062",
+   "lng": 55.5457,
+   "lat": 25.2937,
+   "elevation_m": 40,
+   "temp_c": 34.7,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-063",
+   "name": "Placeholder station 063",
+   "lng": 55.5617,
+   "lat": 24.0402,
+   "elevation_m": 251,
+   "temp_c": 41,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-064",
+   "name": "Placeholder station 064",
+   "lng": 55.5643,
+   "lat": 25.3375,
+   "elevation_m": 16,
+   "temp_c": 36.8,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-065",
+   "name": "Placeholder station 065",
+   "lng": 55.5729,
+   "lat": 24.3509,
+   "elevation_m": 277,
+   "temp_c": 42,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-066",
+   "name": "Placeholder station 066",
+   "lng": 55.5807,
+   "lat": 24.1023,
+   "elevation_m": 283,
+   "temp_c": 40.3,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-067",
+   "name": "Placeholder station 067",
+   "lng": 55.5807,
+   "lat": 25.263,
+   "elevation_m": 4,
+   "temp_c": 36.3,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-068",
+   "name": "Placeholder station 068",
+   "lng": 55.5867,
+   "lat": 24.6841,
+   "elevation_m": 78,
+   "temp_c": 39,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-069",
+   "name": "Placeholder station 069",
+   "lng": 55.6116,
+   "lat": 25.3558,
+   "elevation_m": 2,
+   "temp_c": 35.8,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-070",
+   "name": "Placeholder station 070",
+   "lng": 55.6245,
+   "lat": 24.0521,
+   "elevation_m": 246,
+   "temp_c": 41.2,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-071",
+   "name": "Placeholder station 071",
+   "lng": 55.6505,
+   "lat": 24.156,
+   "elevation_m": 317,
+   "temp_c": 41.7,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-072",
+   "name": "Placeholder station 072",
+   "lng": 55.665,
+   "lat": 25.2799,
+   "elevation_m": 6,
+   "temp_c": 37.9,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-073",
+   "name": "Placeholder station 073",
+   "lng": 55.6692,
+   "lat": 25.3267,
+   "elevation_m": 8,
+   "temp_c": 34.9,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-074",
+   "name": "Placeholder station 074",
+   "lng": 55.7066,
+   "lat": 24.3944,
+   "elevation_m": 260,
+   "temp_c": 42.5,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-075",
+   "name": "Placeholder station 075",
+   "lng": 55.7085,
+   "lat": 24.2805,
+   "elevation_m": 333,
+   "temp_c": 40.9,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-076",
+   "name": "Placeholder station 076",
+   "lng": 55.7155,
+   "lat": 25.3061,
+   "elevation_m": 37,
+   "temp_c": 37,
+   "region": "dubai-sharjah",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-077",
+   "name": "Placeholder station 077",
+   "lng": 55.7353,
+   "lat": 25.55,
+   "elevation_m": 55,
+   "temp_c": 35.7,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-078",
+   "name": "Placeholder station 078",
+   "lng": 55.7519,
+   "lat": 24.3516,
+   "elevation_m": 279,
+   "temp_c": 39.5,
+   "region": "abu-dhabi",
+   "terrain": "inland"
+  },
+  {
+   "id": "TI-079",
+   "name": "Placeholder station 079",
+   "lng": 55.8472,
+   "lat": 25.5785,
+   "elevation_m": 45,
+   "temp_c": 37,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-080",
+   "name": "Placeholder station 080",
+   "lng": 55.8732,
+   "lat": 25.5036,
+   "elevation_m": 67,
+   "temp_c": 35.8,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-081",
+   "name": "Placeholder station 081",
+   "lng": 55.8772,
+   "lat": 25.6858,
+   "elevation_m": 47,
+   "temp_c": 36.4,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-082",
+   "name": "Placeholder station 082",
+   "lng": 55.9519,
+   "lat": 25.0601,
+   "elevation_m": 792,
+   "temp_c": 30.2,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-083",
+   "name": "Placeholder station 083",
+   "lng": 55.9703,
+   "lat": 25.341,
+   "elevation_m": 992,
+   "temp_c": 26.6,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-084",
+   "name": "Placeholder station 084",
+   "lng": 55.9832,
+   "lat": 25.8009,
+   "elevation_m": 76,
+   "temp_c": 35,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-085",
+   "name": "Placeholder station 085",
+   "lng": 56.0017,
+   "lat": 25.1107,
+   "elevation_m": 1375,
+   "temp_c": 26.3,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-086",
+   "name": "Placeholder station 086",
+   "lng": 56.0018,
+   "lat": 25.5109,
+   "elevation_m": 1277,
+   "temp_c": 28.1,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-087",
+   "name": "Placeholder station 087",
+   "lng": 56.0235,
+   "lat": 25.8339,
+   "elevation_m": 44,
+   "temp_c": 33.3,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-088",
+   "name": "Placeholder station 088",
+   "lng": 56.0252,
+   "lat": 25.0391,
+   "elevation_m": 872,
+   "temp_c": 28.5,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-089",
+   "name": "Placeholder station 089",
+   "lng": 56.0282,
+   "lat": 25.3078,
+   "elevation_m": 644,
+   "temp_c": 26.8,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-090",
+   "name": "Placeholder station 090",
+   "lng": 56.0308,
+   "lat": 24.8177,
+   "elevation_m": 743,
+   "temp_c": 29.5,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-091",
+   "name": "Placeholder station 091",
+   "lng": 56.0464,
+   "lat": 25.6976,
+   "elevation_m": 31,
+   "temp_c": 33.8,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-092",
+   "name": "Placeholder station 092",
+   "lng": 56.0487,
+   "lat": 25.9066,
+   "elevation_m": 64,
+   "temp_c": 34.9,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-093",
+   "name": "Placeholder station 093",
+   "lng": 56.0512,
+   "lat": 25.6477,
+   "elevation_m": 58,
+   "temp_c": 36,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-094",
+   "name": "Placeholder station 094",
+   "lng": 56.0629,
+   "lat": 25.599,
+   "elevation_m": 6,
+   "temp_c": 35.6,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-095",
+   "name": "Placeholder station 095",
+   "lng": 56.0791,
+   "lat": 24.8429,
+   "elevation_m": 1087,
+   "temp_c": 27,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-096",
+   "name": "Placeholder station 096",
+   "lng": 56.0896,
+   "lat": 25.9534,
+   "elevation_m": 32,
+   "temp_c": 34.9,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-097",
+   "name": "Placeholder station 097",
+   "lng": 56.0971,
+   "lat": 25.6602,
+   "elevation_m": 44,
+   "temp_c": 35.2,
+   "region": "northern",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-098",
+   "name": "Placeholder station 098",
+   "lng": 56.1566,
+   "lat": 25.3394,
+   "elevation_m": 1443,
+   "temp_c": 27.7,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-099",
+   "name": "Placeholder station 099",
+   "lng": 56.2189,
+   "lat": 25.5424,
+   "elevation_m": 1217,
+   "temp_c": 31.1,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-100",
+   "name": "Placeholder station 100",
+   "lng": 56.2235,
+   "lat": 25.1061,
+   "elevation_m": 844,
+   "temp_c": 27.4,
+   "region": "east-coast",
+   "terrain": "mountain"
+  },
+  {
+   "id": "TI-101",
+   "name": "Placeholder station 101",
+   "lng": 56.2518,
+   "lat": 25.0487,
+   "elevation_m": 34,
+   "temp_c": 34.4,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-102",
+   "name": "Placeholder station 102",
+   "lng": 56.2565,
+   "lat": 25.3548,
+   "elevation_m": 14,
+   "temp_c": 31.9,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-103",
+   "name": "Placeholder station 103",
+   "lng": 56.2933,
+   "lat": 25.0822,
+   "elevation_m": 6,
+   "temp_c": 32.4,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-104",
+   "name": "Placeholder station 104",
+   "lng": 56.2936,
+   "lat": 25.5243,
+   "elevation_m": 17,
+   "temp_c": 33.2,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-105",
+   "name": "Placeholder station 105",
+   "lng": 56.2955,
+   "lat": 25.4679,
+   "elevation_m": 21,
+   "temp_c": 34.8,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-106",
+   "name": "Placeholder station 106",
+   "lng": 56.2999,
+   "lat": 25.4021,
+   "elevation_m": 23,
+   "temp_c": 33.1,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-107",
+   "name": "Placeholder station 107",
+   "lng": 56.3337,
+   "lat": 25.0067,
+   "elevation_m": 19,
+   "temp_c": 34.9,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-108",
+   "name": "Placeholder station 108",
+   "lng": 56.3342,
+   "lat": 25.5913,
+   "elevation_m": 11,
+   "temp_c": 34.7,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-109",
+   "name": "Placeholder station 109",
+   "lng": 56.3343,
+   "lat": 25.3389,
+   "elevation_m": 27,
+   "temp_c": 32.5,
+   "region": "east-coast",
+   "terrain": "coast"
+  },
+  {
+   "id": "TI-110",
+   "name": "Placeholder station 110",
+   "lng": 56.3535,
+   "lat": 25.2779,
+   "elevation_m": 21,
+   "temp_c": 33.8,
+   "region": "east-coast",
+   "terrain": "coast"
+  }
+ ]
+}
