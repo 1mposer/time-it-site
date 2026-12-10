@@ -44,7 +44,7 @@
     --cool: #68d7fc; --mid: #f3ca5d; --hot: #fa9c86;
     --icon: 80px;
     --icon-y: max(66px, 12vh);
-    --gutter: calc(max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-right, 0px)) + 11.5px);   /* optical right edge shared by the header mark and the text */
+    --gutter: calc(max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-left, 0px)) + 11.5px);   /* optical left edge shared by the header mark and the text */
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -94,14 +94,14 @@
   .site-head svg { width: 21px; height: 21px; fill: currentColor; }
   .js:not(.header-on) .site-head { opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity 400ms var(--ease), transform 400ms var(--ease), visibility 0s 400ms; }
 
-  /* The scene (map, lines, icon, headline) moves as one when the camera pans; its right edge dissolves into the ground. */
+  /* The scene (map, lines, icon, headline) moves as one when the camera pans; its left edge dissolves into the ground. */
   .stage { position: absolute; inset: 0; }
   .js .stage { will-change: transform; }
-  .stage::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 28vw; background: linear-gradient(to right, #16191500, var(--ground)); opacity: var(--pan, 0); pointer-events: none; }
-  /* After the pan: what the app is, set on the page's right-hand line (the same line as the App Store mark and the key). */
-  .about-pan { position: absolute; right: var(--gutter); top: 50vh; top: 50svh; width: min(36vw, 540px); margin: 0; text-align: right; opacity: 0; will-change: transform, opacity; }
+  .stage::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28vw; background: linear-gradient(to left, #16191500, var(--ground)); opacity: var(--pan, 0); pointer-events: none; }
+  /* After the pan: what the app is, set on the page's left-hand line (the same line as the GitHub mark). */
+  .about-pan { position: absolute; left: var(--gutter); top: 50vh; top: 50svh; width: min(36vw, 540px); margin: 0; text-align: left; opacity: 0; will-change: transform, opacity; }
   .about-pan h2 { margin: 0 0 .36em; font-weight: 300; font-size: clamp(40px, 4.8vw, 76px); line-height: 1; letter-spacing: -.035em; color: var(--ink); }
-  .about-pan p { max-width: 27ch; margin: 0 0 0 auto; font-weight: 300; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.45; letter-spacing: -.008em; color: var(--ink-2); text-wrap: balance; }
+  .about-pan p { max-width: 27ch; margin: 0; font-weight: 300; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.45; letter-spacing: -.008em; color: var(--ink-2); text-wrap: balance; }
   @media (max-width: 720px) and (orientation: portrait) { .about-pan { width: calc(100% - 2 * var(--gutter)); } .about-pan h2 { font-size: 46px; } .about-pan p { font-size: 18px; max-width: 24ch; } }
   /* What the app is: one statement on the page's centre line. */
   .after { position: relative; display: grid; place-content: center; justify-items: center; gap: clamp(18px, 2.4vw, 30px); min-height: 100vh; min-height: 100svh; padding: 16vh max(clamp(24px, 8vw, 140px), env(safe-area-inset-right, 0px)) 16vh max(clamp(24px, 8vw, 140px), env(safe-area-inset-left, 0px)); background: var(--ground); border-top: 1px solid var(--track); text-align: center; }
@@ -645,7 +645,7 @@ let W = 1, H = 1, base = { center: centre, zoom: 5.5 }, pitchMax = CFG.pitch, co
 const labelVis = new Float32Array(N);
 const origin = [mx(centre[0]), my(centre[1])];              // dot positions are stored relative to this, in flat-framing pixels
 let dotScale = 1, builtFor = '', rebuildTimer = 0, heroTop = 0, scrollRange = 1, camDirty = true;
-let heroVh = 800, panVh = 0, panRange = 0, q = 0, qv = 0;   // q: 0 scene centred, 1 camera panned right
+let heroVh = 800, panVh = 0, panRange = 0, q = 0, qv = 0;   // q: 0 scene centred, 1 scene moved to the right
 function measureScroll() { heroTop = hero.offsetTop; panRange = hero.offsetHeight * panVh / (heroVh + panVh); scrollRange = hero.offsetHeight - H - panRange; }
 
 function layout() {
@@ -900,7 +900,7 @@ if (params.has('fresh')) seen.set(false);
 let finishedOnce = seen.get(), breathing = false, breathTimer = 0;
 const BREATH_MS = 1300;
 // What the app is. With the pan (default; ?pan=0 turns it off) the text moves into the pinned hero: once the sequence has
-// finished, scrolling on pans the camera right and the text arrives on the right-hand line. Without it, or with reduced
+// finished, scrolling on moves the scene to the right and the text arrives on the left-hand line. Without it, or with reduced
 // motion, it stays a plain section under the hero and comes in as it enters the window.
 const aboutEl = $('about'), stageEl = $('stage'), legendEl = $('legend');
 const panMode = params.get('pan') !== '0' && !reduceMotion;
@@ -917,10 +917,10 @@ function pan(dt) {
   const leaves = W < 720 && H > W;                          // phone portrait: no room beside the scene, so it leaves the frame, and its key with it
   const shift = (leaves ? W : W * .22) * q, a = ramp(q, .35, 1);
   put(legendEl, 'opacity', leaves ? (1 - ramp(q, 0, .6)).toFixed(3) : '1');
-  put(stageEl, 'transform', `translate3d(${(-shift).toFixed(2)}px, 0, 0)`);
+  put(stageEl, 'transform', `translate3d(${shift.toFixed(2)}px, 0, 0)`);
   if (stageEl._pan !== (stageEl._pan = q.toFixed(3))) stageEl.style.setProperty('--pan', stageEl._pan);
   put(aboutEl, 'opacity', a.toFixed(3));
-  put(aboutEl, 'transform', `translate3d(${((1 - a) * 36).toFixed(2)}px, -50%, 0)`);
+  put(aboutEl, 'transform', `translate3d(${((a - 1) * 36).toFixed(2)}px, -50%, 0)`);
 }
 // The header belongs to the finished picture: it comes in once the sequence has landed and leaves if it rewinds.
 let headerOn = null;
