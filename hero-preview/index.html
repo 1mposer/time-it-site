@@ -31,12 +31,9 @@
   #map, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   #map { pointer-events: none; }
   #fx { display: block; pointer-events: none; }
-  .maplibregl-ctrl-attrib { background: transparent !important; opacity: .4; font-size: 10px; }
-  .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
 
   .hud { position: absolute; left: clamp(16px, 3vw, 40px); bottom: clamp(18px, 4vh, 40px); font: 500 11px/1.7 var(--sans); letter-spacing: .13em; text-transform: uppercase; color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
   .hud b { font-weight: 600; color: var(--ink); }
-  .hud .rule { display: block; width: 28px; height: 1px; background: var(--track); margin: 9px 0; }
   .legend { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(18px, 4vh, 40px); display: flex; gap: 18px; font: 500 11px/1 var(--sans); letter-spacing: .08em; color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
   .legend span { display: inline-flex; align-items: center; gap: 7px; }
   .legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
@@ -58,6 +55,9 @@
 
   .after { position: relative; min-height: 70vh; padding: 18vh clamp(20px, 8vw, 140px); background: var(--ground); border-top: 1px solid var(--track); }
   .after p { max-width: 34ch; margin: 0; font-weight: 300; font-size: clamp(22px, 2.6vw, 36px); line-height: 1.25; letter-spacing: -.015em; color: var(--ink-2); }
+
+  .credit { padding: 22px clamp(20px, 8vw, 140px) 30px; background: var(--ground); font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
+  .credit a { color: inherit; text-decoration: underline; text-decoration-color: var(--track); text-underline-offset: 3px; }
 
   .debug { position: fixed; z-index: 10; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--card); box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; font: 11px/1 var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .debug input { width: min(52vw, 520px); accent-color: var(--accent); }
@@ -88,8 +88,6 @@
     </div>
     <h1 class="headline" id="headline"><span class="l">Every station.</span><span class="sr"> </span><span class="r">One source.</span></h1>
     <div class="hud" aria-hidden="true">
-      <span id="hudStage"><b>01</b> Fragmented</span>
-      <span class="rule"></span>
       <span>Linked <b id="hudLinked">000</b> / <span id="hudTotal">000</span></span>
     </div>
     <div class="legend" id="legend" aria-hidden="true"></div>
@@ -102,6 +100,8 @@
   <p>The page continues here.</p>
 </section>
 
+<footer class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://openfreemap.org/">OpenFreeMap</a></footer>
+
 <script type="module">
 import * as THREE from 'three';
 
@@ -112,7 +112,7 @@ const CFG = {
   tileJson: 'https://tiles.openfreemap.org/planet',
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   landUrl: 'data/basemap-fallback.json',     // coastline: masks the dot field, and is the basemap when tiles are unreachable
-  ground: '#161915', land: '#1b1f1a', road: '#ffffff10', ink2: '#8f9d8b', accent: '#b5beb2', night: '#0c0e0b',
+  ground: '#161915', land: '#1b1f1a', road: '#ffffff10', ink2: '#8f9d8b', accent: '#b5beb2', night: '#11140f',
   // Temperature bands, the three circles of the app icon: [deep, light]
   bands: [['#1774ff', '#68d7fc'], ['#e49b23', '#f3ca5d'], ['#ee6a4d', '#fa9c86']],
   pitch: 55, pitchMobile: 35, bearing: -11,
@@ -381,7 +381,7 @@ const DOTS_VS = GLSL_PATH + /* glsl */`
     float w = aInf.y * mix(.4, 1., smoothstep(0., .6, linked));
     float r = mix(.55, mix(.85, 1.75, swell), land) + w * 1.1;
     float edge = 1. - smoothstep(.55, 1., length(position.xy) / uReach);     // the field thins out away from the network
-    float a = (mix(.08, mix(.2, .55, swell), land) * uFade + w * .5) * edge;
+    float a = (mix(.035, mix(.09, .26, swell), land) * uFade + w * .34) * edge;
     vCol = vec4(mix(uAccent, bandB(row(aInf.x, 3).y), clamp(w * 1.5, 0., 1.)), a);
     gl_PointSize = max(1., 2. * r * persp * uDpr);
     gl_Position = toClip(p.xy / p.w);
@@ -396,8 +396,11 @@ const VEIL_FS = /* glsl */`
   precision highp float;
   uniform vec2 uPx; uniform vec3 uNight; uniform float uDim; uniform float uSky;
   void main() {
-    float y = gl_FragCoord.y / uPx.y;                                     // 0 bottom → 1 top
-    float a = clamp(uDim + uSky * smoothstep(.45, .98, y) * .85, 0., .95);
+    float d = 1. - gl_FragCoord.y / uPx.y;                                // 0 top → 1 bottom
+    float g = 1. - smoothstep(0., .78, d); g = g * g * (3. - 2. * g);     // one long ramp down the frame, no visible band
+    float a = clamp(uDim + (1. - uDim) * uSky * g, 0., 1.);
+    float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5;
+    a = clamp(a + n * (1.5 / 255.), 0., 1.);                              // dither: dark gradients band on 8-bit screens
     gl_FragColor = vec4(uNight * a, a);
   }`;
 
@@ -467,7 +470,7 @@ regions.map((r, i) => i).sort((a, b) => regions[a].d - regions[b].d)
   .forEach((ri, k) => { regions[ri].merge = .6 + .045 * (k / Math.max(1, regions.length - 1)); });
 
 const map = new maplibregl.Map({
-  container: 'map', style, interactive: false, attributionControl: { compact: true },
+  container: 'map', style, interactive: false, attributionControl: false,
   center: centre, zoom: 5.5, maxPitch: 60, fadeDuration: 0, renderWorldCopies: false,
 });
 
@@ -632,7 +635,6 @@ function buildDots() {
 }
 
 /* ───────────────────────── frame ───────────────────────── */
-const STAGES = ['Fragmented', 'Awakening', 'Converging', 'Single source of truth'];
 let stageShown = -1, linkedShown = -1, arrived = false;
 const node = regions.map(() => ({ x: 0, y: 0 })), SAT_TILT = .42, LANE = isMobile ? 3.5 : 4.5;
 const m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4();
@@ -669,7 +671,7 @@ function frame(p, time) {
     const e = dotsU.uPix.value.elements; dotsU.uW0.value = e[15] || 1;         // w at the grid origin
     dots.visible = true;
   } else dots.visible = false;
-  dotsU.uFade.value = 1 - .5 * seg(p, .45, .75);
+  dotsU.uFade.value = 1 - .5 * clamp((p - .3) / .48);
 
   // station bases, re-projected every frame
   let linked = 0;
@@ -706,8 +708,9 @@ function frame(p, time) {
 
   shared.uTime.value = time;
   groundU.uSquash.value = Math.max(.3, Math.cos(pitch));
-  veilU.uDim.value = .5 * seg(p, .45, .75);                 // the ground steps back so the lines carry the frame
-  veilU.uSky.value = seg(p, .2, .45);
+  const ramp = (a, b) => { const t = clamp((p - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); };   // slow in, slow out
+  veilU.uDim.value = .5 * ramp(.3, .78);                    // the ground steps back so the lines carry the frame
+  veilU.uSky.value = ramp(.2, .5);
 
   const sa = seg(p, .5, .66);
   sat.visible = sa > .001;
@@ -730,7 +733,7 @@ function frame(p, time) {
   headEl.style.transform = `translate3d(0, ${((1 - ha) * 8).toFixed(2)}px, 0)`;
   hintEl.style.opacity = (.8 * (1 - seg(p, .01, .06))).toFixed(3);
   const stage = p < .2 ? 0 : p < .45 ? 1 : p < .75 ? 2 : 3;
-  if (stage !== stageShown) { stageShown = stage; $('hudStage').innerHTML = `<b>0${stage + 1}</b> ${STAGES[stage]}`; }
+  stageShown = stage;
   if (linked !== linkedShown) { linkedShown = linked; $('hudLinked').textContent = String(linked).padStart(3, '0'); }
 }
 
