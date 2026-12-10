@@ -3,12 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Time it — Every station. One source.</title>
+<title>Time it</title>
+<meta name="description" content="Time it brings more than a hundred UAE weather stations together into one source of truth.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="assets/timeit-icon.png">
+<link rel="apple-touch-icon" href="assets/timeit-icon.png">
+<meta property="og:title" content="Time it">
+<meta property="og:description" content="Every station. One source.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" integrity="sha384-8/hf5tabFfIo0BPku31TKUvGIKpWGYaMwNtlSNqNyZzXgZCMd4lnOGWbJElML9dv" crossorigin="anonymous">
+<link rel="preload" as="fetch" href="data/stations.json" crossorigin="anonymous">
+<script>
+  // The finished still (icon + headline) is the page's default. Scripting opts in to the animation and hands
+  // back to the still if anything fails to load: a CDN, WebGL, the data.
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    function fail() { if (!window.__timeitReady) { d.classList.remove('js'); d.classList.add('failed'); } }
+    addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+    setTimeout(fail, 12000);
+  })();
+</script>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#161915">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<!-- MapLibre is pinned to 4.7.1: the dot field reads map.transform.pixelMatrix, which is not public API. -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
 <style>
-  /* Palette and type follow the Time it app's dark theme (ios/TimeIt/TimeIt/Views/Theme.swift). */
+  /* Palette and type follow the Time it app's dark theme. */
   :root {
     --ease: cubic-bezier(.2,.7,.2,1);
     --ground: #161915;
@@ -23,25 +46,29 @@
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
-  html { scrollbar-width: none; -ms-overflow-style: none; overflow-x: hidden; }
-  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
   html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
-  #hero { position: relative; height: 400vh; }
-  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground); contain: strict; }
+  #hero { position: relative; height: 100vh; height: 100svh; }
+  .js #hero { height: 400vh; }
+  /* Pinned at the large viewport so no strip shows under it when a phone's URL bar collapses; --ui-b keeps the
+     bottom furniture inside the small viewport and clear of the home indicator. */
+  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground); contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
+  @supports (height: 100lvh) { .js .pin { height: 100lvh; --ui-b: calc(100lvh - 100svh + clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); } }
+  .failed #map, .failed #fx, .failed .legend, .failed .hint { display: none; }
   #map, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   #map { pointer-events: none; }
   #fx { display: block; pointer-events: none; }
 
-  .hud { position: absolute; left: clamp(16px, 3vw, 40px); bottom: clamp(18px, 4vh, 40px); font: 500 11px/1.7 var(--sans); letter-spacing: .13em; text-transform: uppercase; color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
-  .hud b { font-weight: 600; color: var(--ink); }
-  .legend { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(18px, 4vh, 40px); display: flex; gap: 18px; font: 500 11px/1 var(--sans); letter-spacing: .08em; color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .legend { position: absolute; right: max(clamp(16px, 3vw, 40px), env(safe-area-inset-right, 0px)); bottom: var(--ui-b); display: flex; gap: 18px; font: 500 11px/1 var(--sans); letter-spacing: .08em; color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
   .legend span { display: inline-flex; align-items: center; gap: 7px; }
   .legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-  .hint { position: absolute; left: 50%; bottom: clamp(18px, 4vh, 40px); transform: translateX(-50%); font: 500 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); pointer-events: none; }
+  .hint { position: absolute; left: 50%; bottom: var(--ui-b); transform: translateX(-50%); font: 500 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); pointer-events: none; }
 
-  .app { position: absolute; left: 50%; top: var(--icon-y); width: var(--icon); height: var(--icon); margin: calc(var(--icon) / -2) 0 0 calc(var(--icon) / -2); opacity: 0; will-change: transform, opacity; pointer-events: none; }
+  .app { position: absolute; left: 50%; top: var(--icon-y); width: var(--icon); height: var(--icon); margin: calc(var(--icon) / -2) 0 0 calc(var(--icon) / -2); pointer-events: none; }
+  .js .app, .js .headline { opacity: 0; will-change: transform, opacity; }
   /* The one glow on the page: the three temperature colours of the icon, soft, behind it. */
-  .app::before { content: ""; position: absolute; inset: -70%; border-radius: 50%; opacity: var(--glow, 0); filter: blur(34px);
+  .app .glow { position: absolute; inset: -70%; border-radius: 50%; opacity: .5; filter: blur(34px);
     background: radial-gradient(circle at 50% 30%, #e49b23aa 0, transparent 46%), radial-gradient(circle at 30% 66%, #1774ffaa 0, transparent 46%), radial-gradient(circle at 70% 66%, #ee6a4daa 0, transparent 46%); }
   .app img { position: relative; display: block; width: 100%; height: 100%; border-radius: 22.5%; box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; }
   .app .halo { position: absolute; inset: -1px; border-radius: 23.5%; border: 1px solid var(--accent); opacity: 0; }
@@ -49,47 +76,46 @@
   @keyframes halo { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
 
   /* The trunk is the punctuation: one sentence on each side of the vertical axis. */
-  .headline { position: absolute; left: 0; right: 0; top: calc(var(--icon-y) + var(--icon) / 2 + 34px); margin: 0; display: grid; grid-template-columns: 1fr clamp(40px, 5vw, 76px) 1fr; align-items: baseline; font-weight: 300; font-size: clamp(21px, 3.6vw, 54px); line-height: 1.1; letter-spacing: -.028em; color: var(--ink); opacity: 0; will-change: transform, opacity; white-space: nowrap; pointer-events: none; }
+  .headline { position: absolute; left: 0; right: 0; top: calc(var(--icon-y) + var(--icon) / 2 + 34px); margin: 0; padding: 0 12px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(40px, 5vw, 76px) minmax(0, 1fr); align-items: baseline; font-weight: 300; font-size: clamp(21px, 3.6vw, 54px); line-height: 1.1; letter-spacing: -.028em; color: var(--ink); white-space: nowrap; }
   .headline .l { grid-column: 1; text-align: right; }
   .headline .r { grid-column: 3; text-align: left; }
 
-  .after { position: relative; min-height: 70vh; padding: 18vh clamp(20px, 8vw, 140px); background: var(--ground); border-top: 1px solid var(--track); }
+  .after { position: relative; min-height: 70vh; padding: 18vh max(clamp(20px, 8vw, 140px), env(safe-area-inset-left, 0px)); background: var(--ground); border-top: 1px solid var(--track); }
   .after p { max-width: 34ch; margin: 0; font-weight: 300; font-size: clamp(22px, 2.6vw, 36px); line-height: 1.25; letter-spacing: -.015em; color: var(--ink-2); }
 
-  .credit { padding: 22px clamp(20px, 8vw, 140px) 30px; background: var(--ground); font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
+  .credit { padding: 22px max(clamp(20px, 8vw, 140px), env(safe-area-inset-left, 0px)) calc(30px + env(safe-area-inset-bottom, 0px)); background: var(--ground); font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
   .credit a { color: inherit; text-decoration: underline; text-decoration-color: var(--track); text-underline-offset: 3px; }
 
-  .debug { position: fixed; z-index: 10; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--card); box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; font: 11px/1 var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .debug { position: fixed; z-index: 10; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--card); box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; font: 11px/1 var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .debug input { width: min(52vw, 520px); accent-color: var(--accent); }
-  .debug output { min-width: 21ch; }
+  .debug output { min-width: 15ch; }
 
-  @media (max-width: 720px) { :root { --icon: 62px; } .hint { display: none; } .legend { gap: 12px; font-size: 10px; } .hud { bottom: clamp(40px, 7vh, 60px); } }
+  @media (max-width: 720px) { :root { --icon: 62px; } .legend { gap: 12px; font-size: 10px; right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; } .hint { bottom: calc(var(--ui-b) + 26px); } }
+  @media (max-height: 480px) { :root { --icon: 44px; --icon-y: 34px; } .headline { top: calc(var(--icon-y) + var(--icon) / 2 + 12px); font-size: clamp(17px, 3vw, 26px); } }
   @media (prefers-reduced-motion: reduce) {
-    #hero { height: 100vh; height: 100svh; }
+    .js #hero, .js .pin { height: 100vh; height: 100svh; }
     .hint { display: none; }
     .app.arrived .halo { animation: none; }
   }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
 </script>
 </head>
 <body>
 
+<main>
 <section id="hero" aria-label="More than a hundred UAE weather stations converge into the Time it app">
   <div class="pin">
     <div id="map" aria-hidden="true"></div>
     <canvas id="fx" aria-hidden="true"></canvas>
     <div class="app" id="app" aria-hidden="true">
+      <span class="glow" id="glow"></span>
       <span class="halo"></span>
       <img src="assets/timeit-icon.png" alt="" width="256" height="256" decoding="async">
     </div>
-    <h1 class="headline" id="headline"><span class="l">Every station.</span><span class="sr"> </span><span class="r">One source.</span></h1>
-    <div class="hud" aria-hidden="true">
-      <span>Linked <b id="hudLinked">000</b> / <span id="hudTotal">000</span></span>
-    </div>
+    <h1 class="headline" id="headline" aria-label="Every station. One source."><span class="l" aria-hidden="true">Every station.</span><span class="r" aria-hidden="true">One source.</span></h1>
     <div class="legend" id="legend" aria-hidden="true"></div>
     <div class="hint" id="hint" aria-hidden="true">Scroll</div>
   </div>
@@ -99,6 +125,7 @@
   <!-- Placeholder: the rest of the page continues here. -->
   <p>The page continues here.</p>
 </section>
+</main>
 
 <footer class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://openfreemap.org/">OpenFreeMap</a></footer>
 
@@ -116,13 +143,15 @@ const CFG = {
   // Temperature bands, the three circles of the app icon: [deep, light]
   bands: [['#1774ff', '#68d7fc'], ['#e49b23', '#f3ca5d'], ['#ee6a4d', '#fa9c86']],
   pitch: 55, pitchMobile: 35, bearing: -11,
-  particles: 420, particlesMobile: 180,
+  lines: 36, linesMobile: 22,     // how many stations raise a line; the rest stay as dots (a visual aid, not a census)
+  particles: 260, particlesMobile: 120,
   regions: 4,                // k for automatic clustering when stations carry no "region"
-  spring: 0.45,              // perceptual duration (s) of the critically damped scroll follower
+  spring: 0.16,              // perceptual duration (s) of the critically damped scroll follower
   dotSpacing: 11,            // px between ground dots at the flat framing
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const isMobile = matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 900px)').matches;
+const mobileMq = matchMedia('(max-width: 720px)'), isMobile = mobileMq.matches;   // same breakpoint as the CSS
+mobileMq.addEventListener('change', () => location.reload());                    // line budget, pitch and particles are sized at build
 const debug = new URLSearchParams(location.search).has('debug');
 
 /* ───────────────────────── small helpers ───────────────────────── */
@@ -151,13 +180,16 @@ const $ = (id) => document.getElementById(id);
 
 /* ───────────────────────── data ───────────────────────── */
 async function loadStations() {
-  const raw = await (await fetch(CFG.stationsUrl)).json();
+  const res = await fetch(CFG.stationsUrl);
+  if (!res.ok) throw new Error(`stations: HTTP ${res.status}`);
+  const raw = await res.json();
   const list = (Array.isArray(raw) ? raw : raw.stations || raw.features || []).map((s) => {
     const g = s.geometry && s.geometry.coordinates, q = s.properties || s;
     const lng = +(g ? g[0] : s.lng ?? s.lon ?? s.longitude), lat = +(g ? g[1] : s.lat ?? s.latitude);
     const temp = q.temp_c ?? q.temp ?? q.temperature;
     return { lng, lat, temp: temp == null ? null : +temp, region: q.region ?? null };
   }).filter((s) => Number.isFinite(s.lng) && Number.isFinite(s.lat));
+  if (!list.length) throw new Error('stations: no usable coordinates');
   list.sort((a, b) => a.lng - b.lng);                    // west → east; index = wave order
   // Temperature band per station: terciles of whatever the data holds, so all three colours always appear.
   const temps = list.filter((s) => s.temp != null).map((s) => s.temp).sort((a, b) => a - b);
@@ -194,31 +226,33 @@ function buildRegions(st) {
     const lng = idx.reduce((a, i) => a + st[i].lng, 0) / idx.length, lat = idx.reduce((a, i) => a + st[i].lat, 0) / idx.length;
     return { idx, lng, lat };
   }).sort((a, b) => a.lng - b.lng);
+  const budget = isMobile ? CFG.linesMobile : CFG.lines;
   regions.forEach((r, ri) => {
     const dmax = Math.max(1e-6, ...r.idx.map((i) => Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat)));
-    const spacing = Math.min(1.5, 11 / r.idx.length);       // strands stay side by side in the bundle, grouped by colour
-    [...r.idx].sort((a, b) => st[a].band - st[b].band || a - b).forEach((i, rank) => {
-      st[i].r = ri;
-      st[i].near = Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat) / dmax; // 0 = at the node
-      st[i].strand = (rank - (r.idx.length - 1) / 2) * spacing;
-    });
+    const spacing = 1.6;       // strands stay side by side in the bundle, grouped by colour
+    r.idx.forEach((i) => { st[i].r = ri; st[i].near = Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat) / dmax; st[i].strand = 0; st[i].lit = false; });
+    // A spread-out sample of each region raises a line: farthest-point picks, in proportion to the region's size.
+    const quota = Math.min(r.idx.length, Math.max(2, Math.round(budget * r.idx.length / n))), lit = [r.idx[0]];
+    while (lit.length < quota) {
+      let best = -1, bd = -1;
+      for (const i of r.idx) { if (lit.includes(i)) continue; const d = Math.min(...lit.map((j) => Math.hypot(st[i].lng - st[j].lng, st[i].lat - st[j].lat))); if (d > bd) { bd = d; best = i; } }
+      lit.push(best);
+    }
+    r.lit = lit.sort((a, b) => st[a].band - st[b].band || a - b);
+    r.lit.forEach((i, rank) => { st[i].lit = true; st[i].strand = (rank - (r.lit.length - 1) / 2) * spacing; });
   });
   return regions;
 }
 
 /* ───────────────────────── map ───────────────────────── */
-async function buildStyle(land) {
-  let tiles = false;
-  try {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
-    tiles = (await fetch(CFG.tileJson, { signal: c.signal })).ok; clearTimeout(t);
-  } catch { tiles = false; }
-  if (!tiles) {
-    return { version: 8, sources: { land: { type: 'geojson', data: land || { type: 'FeatureCollection', features: [] } } }, layers: [
-      { id: 'sea', type: 'background', paint: { 'background-color': CFG.ground } },
-      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': CFG.land, 'fill-antialias': true } },
-    ] };
-  }
+const fallbackStyle = (land) => ({ version: 8, sources: { land: { type: 'geojson', data: land || { type: 'FeatureCollection', features: [] } } }, layers: [
+  { id: 'sea', type: 'background', paint: { 'background-color': CFG.ground } },
+  { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': CFG.land, 'fill-antialias': true } },
+] });
+// The map paints at once from the local coastline; the vector tiles replace it only if the tile server answers.
+async function tileStyle() {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+  try { if (!(await fetch(CFG.tileJson, { signal: c.signal })).ok) return null; } catch { return null; } finally { clearTimeout(t); }
   const en = ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name:latin']];
   return { version: 8, glyphs: CFG.glyphs,
     sources: { omt: { type: 'vector', url: CFG.tileJson } },
@@ -239,7 +273,7 @@ async function buildStyle(land) {
 
 /* ───────────────────────── shaders ───────────────────────── */
 // One float texture holds every line's state (4 texels per row; one row per station, then three trunk lanes):
-//   0: base.xy, node.xy   1: height, bendToNode, bendToCore, grow   2: halfWidth, lineWidth, seed, labelVis   3: kind, band, laneDx
+//   0: base.xy, node.xy   1: height, bendToNode, bendToCore, grow   2: halfWidth, lineWidth, seed, labelVis   3: kind, band, laneDx, lit
 const GLSL_PATH = /* glsl */`
   uniform highp sampler2D uData;
   uniform vec2 uRes;
@@ -292,7 +326,7 @@ const BEAM_FS = /* glsl */`
   precision highp float;
   varying float vT; varying float vSide; varying vec4 vB; varying vec4 vC; varying vec3 vCol;
   void main() {
-    float grow = vB.w; if (grow <= 0.) discard;
+    float grow = vB.w; if (grow <= 0. || vC.y <= 0.) discard;
     float px = abs(vSide) * vC.x, lw = vC.y, trunk = vC.z;
     float line = 1. - smoothstep(lw - .45, lw + .55, px);
     float halo = exp(-px * px / (2. * (vC.x * .42) * (vC.x * .42))) * (1. - smoothstep(.7, 1., abs(vSide))) * .16;   // a breath of light, not a glow
@@ -325,26 +359,26 @@ const PART_FS = /* glsl */`
 
 // Station mark: a small dot in its temperature colour, and one thin ring that opens as it links.
 const GROUND_VS = GLSL_PATH + /* glsl */`
-  attribute float aId; varying vec2 vP; varying vec2 vS; varying vec3 vCol;
+  attribute float aId; varying vec2 vP; varying vec3 vS; varying vec3 vCol;
   void main() {
     vec4 A = row(aId, 0), B = row(aId, 1), C = row(aId, 2), D = row(aId, 3);
-    vP = position.xy * 20.; vS = vec2(B.w, C.z); vCol = bandB(D.y);
+    vP = position.xy * 20.; vS = vec3(B.w, C.z, D.w); vCol = bandB(D.y);
     gl_Position = toClip(A.xy + vP);
   }`;
 const GROUND_FS = /* glsl */`
   precision highp float;
   uniform vec3 uAccent; uniform float uTime; uniform float uSquash;
-  varying vec2 vP; varying vec2 vS; varying vec3 vCol;
+  varying vec2 vP; varying vec3 vS; varying vec3 vCol;
   void main() {
-    float grow = vS.x, s = vS.y, r = length(vP);
+    float grow = vS.x, s = vS.y, lit = vS.z, r = length(vP);
     // idle flicker, out of sync per station, with the odd dropout; it settles once the station is linked
     float fl = .62 + .3 * sin(uTime * (.7 + 1.9 * s) + s * 61.);
     fl *= 1. - .6 * step(.975, sin(uTime * (.23 + .41 * s) + s * 17.));
     fl = mix(fl, 1., smoothstep(0., .3, grow));
-    float dot = (1. - smoothstep(1.3, 2.2, r)) * fl;
+    float dot = (1. - smoothstep(mix(.8, 1.3, lit), mix(1.6, 2.2, lit), r)) * fl * mix(.7, 1., lit);
     vec2 e = vec2(vP.x, vP.y / uSquash); float re = length(e);            // a circle on the ground, seen at the camera pitch
     float ringR = 4. + 12. * smoothstep(0., .7, grow);
-    float ring = (1. - smoothstep(.3, 1., abs(re - ringR))) * .5 * smoothstep(0., .08, grow) * (1. - smoothstep(.3, .75, grow));
+    float ring = (1. - smoothstep(.3, 1., abs(re - ringR))) * .5 * smoothstep(0., .08, grow) * (1. - smoothstep(.3, .75, grow)) * lit;
     vec3 c = vCol * dot + uAccent * ring * (1. - dot);
     float a = clamp(dot + ring, 0., 1.);
     gl_FragColor = vec4(c, a);
@@ -397,7 +431,7 @@ const VEIL_FS = /* glsl */`
   uniform vec2 uPx; uniform vec3 uNight; uniform float uDim; uniform float uSky;
   void main() {
     float d = 1. - gl_FragCoord.y / uPx.y;                                // 0 top → 1 bottom
-    float g = 1. - smoothstep(0., .78, d); g = g * g * (3. - 2. * g);     // one long ramp down the frame, no visible band
+    float g = 1. - smoothstep(.12, .8, d); g = g * g * (3. - 2. * g);     // one long ramp down the frame, no visible band
     float a = clamp(uDim + (1. - uDim) * uSky * g, 0., 1.);
     float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5;
     a = clamp(a + n * (1.5 / 255.), 0., 1.);                              // dither: dark gradients band on 8-bit screens
@@ -436,16 +470,14 @@ function satelliteGeometry() {
 
 /* ───────────────────────── boot ───────────────────────── */
 const pin = document.querySelector('.pin'), hero = $('hero'), canvas = $('fx');
-const appEl = $('app'), headEl = $('headline'), hintEl = $('hint');
+const appEl = $('app'), headEl = $('headline'), hintEl = $('hint'), glowEl = $('glow');
 
 const [stations, land] = await Promise.all([loadStations(), fetch(CFG.landUrl).then((r) => r.json()).catch(() => null)]);
-const style = await buildStyle(land);
 const N = stations.length, U = N, ROWS = N + 3;           // rows U…U+2 are the three trunk lanes
 const regions = buildRegions(stations);
-$('hudTotal').textContent = String(N).padStart(3, '0');
 if (stations.cuts) {
   const [a, b] = stations.cuts.map((v) => Math.round(v));
-  $('legend').innerHTML = `<span style="--c:var(--cool)"><i></i>&lt; ${a}°</span><span style="--c:var(--mid)"><i></i>${a}–${b}°</span><span style="--c:var(--hot)"><i></i>&gt; ${b}°</span>`;
+  $('legend').innerHTML = `<span style="--c:var(--cool)"><i></i>&lt; ${a}°</span><span style="--c:var(--mid)"><i></i>${a}–${b}°</span><span style="--c:var(--hot)"><i></i>≥ ${b}°</span>`;
 }
 
 const lngs = stations.map((s) => s.lng), lats = stations.map((s) => s.lat);
@@ -461,7 +493,7 @@ stations.forEach((s, i) => {
   s.seed = hash(i + 1);
   const x = (s.lng - bounds[0][0]) / lngSpan;
   const w = i < LEAD ? (i / Math.max(1, LEAD)) * .2 : .27 + .73 * x;
-  s.wake = .2 + clamp(w + (hash(i * 7 + 3) - .5) * .035) * .175;          // line rises over .07 of scroll after this
+  s.wake = .1 + clamp(w + (hash(i * 7 + 3) - .5) * .035) * .27;          // line rises over .07 of scroll after this
   s.bend = .45 + .075 * s.near + (hash(i * 13 + 5) - .5) * .01;           // nearest lines reach the node first
   s.tall = .82 + .36 * hash(i * 5 + 11);
 });
@@ -470,9 +502,10 @@ regions.map((r, i) => i).sort((a, b) => regions[a].d - regions[b].d)
   .forEach((ri, k) => { regions[ri].merge = .6 + .045 * (k / Math.max(1, regions.length - 1)); });
 
 const map = new maplibregl.Map({
-  container: 'map', style, interactive: false, attributionControl: false,
+  container: 'map', style: fallbackStyle(land), interactive: false, attributionControl: false, trackResize: false,
   center: centre, zoom: 5.5, maxPitch: 60, fadeDuration: 0, renderWorldCopies: false,
 });
+tileStyle().then((st) => { if (st) map.setStyle(st); });
 
 /* three.js overlay: one canvas, a handful of draw calls */
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
@@ -540,10 +573,11 @@ const atlas = (() => {
   add(new THREE.Mesh(g, mat(BEAM_VS, BEAM_FS)), 4);
 }
 // particles: capped, one draw
+const litIds = stations.map((s, i) => (s.lit ? i : -1)).filter((i) => i >= 0);
 {
   const cap = isMobile ? CFG.particlesMobile : CFG.particles, trunk = Math.round(cap * .1), per = cap - trunk, p = new Float32Array(cap * 3);
   for (let i = 0; i < cap; i++) {
-    const id = i < per ? i % N : U + (i % 3);
+    const id = i < per ? litIds[i % litIds.length] : U + (i % 3);
     p[i * 3] = id; p[i * 3 + 1] = hash(i * 3.3 + 1); p[i * 3 + 2] = id >= U ? .16 + .05 * hash(i + 9) : .085 + .035 * hash(i * 1.7 + 4);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -567,7 +601,7 @@ const satLine = new THREE.LineBasicMaterial({ color: CFG.accent, transparent: tr
 let W = 1, H = 1, base = { center: centre, zoom: 5.5 }, pitchMax = CFG.pitch, coreY = 0, iconY = 0, lastK = -1;
 const labelVis = new Float32Array(N);
 const origin = [mx(centre[0]), my(centre[1])];              // dot positions are stored relative to this, in flat-framing pixels
-let dotScale = 1;
+let dotScale = 1, builtFor = '', rebuildTimer = 0, heroTop = 0, scrollRange = 1, camDirty = true;
 
 function layout() {
   W = pin.clientWidth; H = pin.clientHeight;
@@ -581,10 +615,16 @@ function layout() {
   map.jumpTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   const c = map.cameraForBounds(bounds, { padding: pad });
   base = c ? { center: c.center, zoom: c.zoom } : { center: centre, zoom: 5.5 };
-  const icon = appEl.getBoundingClientRect(), pr = pin.getBoundingClientRect(), hl = headEl.getBoundingClientRect();
-  iconY = icon.top - pr.top + icon.height / 2 + appEl.offsetHeight / 2 - 2;   // the trunk stops at the icon's lower edge
-  coreY = Math.max(H * .45, hl.bottom - pr.top + 110);
-  declutter(); buildDots(); lastK = -1;
+  // offset* ignores the scroll-driven transforms, so the measure is the same at any progress
+  iconY = appEl.offsetTop + appEl.offsetHeight - 2;                           // the trunk stops at the icon's lower edge
+  coreY = Math.min(Math.max(H * .45, headEl.offsetTop + headEl.offsetHeight + 110), Math.max(H * .5, H * .76 - 120));
+  heroTop = hero.offsetTop; scrollRange = hero.offsetHeight - H;
+  lastK = -1; camDirty = true;
+  const key = `${W}x${H}@${base.zoom.toFixed(4)}`;
+  if (key === builtFor) return;
+  clearTimeout(rebuildTimer);
+  const rebuild = () => { builtFor = key; declutter(); buildDots(); if (reduceMotion) still(); };
+  if (builtFor === '') rebuild(); else rebuildTimer = setTimeout(rebuild, 150);   // first build now; later ones once the resize settles
 }
 // Labels that would collide at the flat framing are left as bare dots; pure Mercator math, no camera needed.
 function declutter() {
@@ -615,18 +655,22 @@ function buildDots() {
     for (const poly of land.geometry.coordinates) for (const ring of poly) { ring.forEach((c, i) => { const [x, y] = toM(c[0], c[1]); i ? m.lineTo(x, y) : m.moveTo(x, y); }); m.closePath(); }
     m.fill('evenodd'); mask = m.getImageData(0, 0, mw, mh).data;
   }
-  const sx = stations.map((s) => (s.mx - origin[0]) * dotScale), sy = stations.map((s) => (s.my - origin[1]) * dotScale);
-  const sigma = sp * 2.1, cut = (sigma * 3) ** 2, pos = new Float32Array(nx * ny * 3), inf = new Float32Array(nx * ny * 2);
-  let k = 0;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  const sigma = sp * 2.1, reach = Math.ceil(sigma * 3 / sp), pos = new Float32Array(nx * ny * 3), inf = new Float32Array(nx * ny * 2);
+  const near = new Float32Array(nx * ny).fill(Infinity);
+  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
     const x = -halfW + (i + .5) * sp, y = -halfH + (j + .5) * sp;
     const isLand = mask ? mask[((Math.min(mh - 1, (y + halfH) / (halfH * 2) * mh | 0)) * mw + Math.min(mw - 1, (x + halfW) / (halfW * 2) * mw | 0)) * 4 + 3] > 127 : true;
-    let best = 0, bd = Infinity;
-    for (let s = 0; s < N; s++) { const d = (sx[s] - x) ** 2 + (sy[s] - y) ** 2; if (d < bd) { bd = d; best = s; } }
     pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = isLand ? 1 : 0;
-    inf[k * 2] = best; inf[k * 2 + 1] = bd < cut ? Math.exp(-bd / (2 * sigma * sigma)) : 0;
-    k++;
   }
+  // each station tints only the handful of dots around it
+  stations.forEach((st, si) => {
+    const x0 = (st.mx - origin[0]) * dotScale, y0 = (st.my - origin[1]) * dotScale;
+    const ci = Math.floor((x0 + halfW) / sp), cj = Math.floor((y0 + halfH) / sp);
+    for (let j = Math.max(0, cj - reach); j <= Math.min(ny - 1, cj + reach); j++) for (let i = Math.max(0, ci - reach); i <= Math.min(nx - 1, ci + reach); i++) {
+      const k = j * nx + i, d = (pos[k * 3] - x0) ** 2 + (pos[k * 3 + 1] - y0) ** 2;
+      if (d < near[k]) { near[k] = d; inf[k * 2] = si; inf[k * 2 + 1] = Math.exp(-d / (2 * sigma * sigma)); }
+    }
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aInf', new THREE.BufferAttribute(inf, 2));
   dots.geometry.dispose(); dots.geometry = g;
@@ -635,14 +679,18 @@ function buildDots() {
 }
 
 /* ───────────────────────── frame ───────────────────────── */
-let stageShown = -1, linkedShown = -1, arrived = false;
+let arrived = false;
 const node = regions.map(() => ({ x: 0, y: 0 })), SAT_TILT = .42, LANE = isMobile ? 3.5 : 4.5;
-const m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4();
+const m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4(), s4 = new THREE.Matrix4();
+const ramp = (p, a, b) => { const t = clamp((p - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); };   // slow in, slow out
+const written = new Map();
+const put = (el, prop, val) => { const k = el.id + prop; if (written.get(k) !== val) { written.set(k, val); el.style[prop] = val; } };
+let warned = false;
 
 function setCamera(p) {
-  const k = seg(p, .2, .4);
+  const k = seg(p, 0, .4);                                 // the camera answers the very first scroll tick
   if (k === lastK) return;
-  lastK = k;
+  lastK = k; camDirty = true;
   map.jumpTo({ center: base.center, zoom: base.zoom - .3 * k, pitch: pitchMax * k, bearing: CFG.bearing * k,
     padding: { top: H * .52 * k, bottom: 0, left: 0, right: 0 } });
   map.redraw();                                             // paint the map in this same frame so the overlay never lags it
@@ -666,35 +714,36 @@ function frame(p, time) {
   if (tr && tr.pixelMatrix) {
     const s = tr.worldSize / dotScale;
     m4.fromArray(tr.pixelMatrix);
-    t4.makeTranslation(origin[0] * tr.worldSize, origin[1] * tr.worldSize, 0).multiply(new THREE.Matrix4().makeScale(s, s, 1));
+    t4.makeTranslation(origin[0] * tr.worldSize, origin[1] * tr.worldSize, 0).multiply(s4.makeScale(s, s, 1));
     dotsU.uPix.value.copy(m4).multiply(t4);
     const e = dotsU.uPix.value.elements; dotsU.uW0.value = e[15] || 1;         // w at the grid origin
     dots.visible = true;
-  } else dots.visible = false;
+  } else { dots.visible = false; if (!warned) { warned = true; console.warn('Time it hero: map.transform.pixelMatrix is unavailable in this MapLibre build; the dot field is hidden.'); } }
   dotsU.uFade.value = 1 - .5 * clamp((p - .3) / .48);
 
-  // station bases, re-projected every frame
-  let linked = 0;
-  for (let i = 0; i < N; i++) {
-    const s = stations[i], a = map.project([s.lng, s.lat]), b = map.project([s.lng + .05, s.lat]);
-    s.x = a.x; s.y = a.y; s.e = Math.hypot(b.x - a.x, b.y - a.y) / .05;   // local ground scale → perspective-true height
+  // station bases
+  if (camDirty) {                                           // positions only change when the camera does
+    camDirty = false;
+    for (let i = 0; i < N; i++) {
+      const s = stations[i], a = map.project([s.lng, s.lat]), b = map.project([s.lng + .05, s.lat]);
+      s.x = a.x; s.y = a.y; s.e = Math.hypot(b.x - a.x, b.y - a.y) / .05;   // local ground scale → perspective-true height
+    }
+    regions.forEach((r, ri) => {
+      const a = map.project([r.lng, r.lat]), b = map.project([r.lng + .05, r.lat]), e = Math.hypot(b.x - a.x, b.y - a.y) / .05;
+      let top = Infinity; for (const i of r.idx) top = Math.min(top, stations[i].y);
+      const y = Math.min(a.y - e * hCore * .3 * sinP, lerp(a.y, top - 20, lift));
+      node[ri].x = a.x; node[ri].y = Math.max(y, cy + (a.y - cy) * .3);
+    });
   }
-  regions.forEach((r, ri) => {
-    const a = map.project([r.lng, r.lat]), b = map.project([r.lng + .05, r.lat]), e = Math.hypot(b.x - a.x, b.y - a.y) / .05;
-    let top = Infinity; for (const i of r.idx) top = Math.min(top, stations[i].y);
-    const y = Math.min(a.y - e * hCore * .3 * sinP, lerp(a.y, top - 20, lift));
-    node[ri].x = a.x; node[ri].y = Math.max(y, cy + (a.y - cy) * .3);
-    r.m2 = seg(p, r.merge, r.merge + .105);
-  });
+  regions.forEach((r) => { r.m2 = seg(p, r.merge, r.merge + .105); });
   for (let i = 0; i < N; i++) {
     const s = stations[i], r = regions[s.r], o = i * 16;
     const grow = seg(p, s.wake, s.wake + .07), m1 = seg(p, s.bend, s.bend + .095), m2 = r.m2;
-    if (grow > .5) linked++;
     data[o] = s.x; data[o + 1] = s.y;
     data[o + 2] = node[s.r].x + s.strand * (1 - .55 * m2); data[o + 3] = node[s.r].y;
     data[o + 4] = s.e * hCore * s.tall * sinP; data[o + 5] = m1; data[o + 6] = m2; data[o + 7] = grow;
-    data[o + 8] = 5; data[o + 9] = .62; data[o + 10] = s.seed; data[o + 11] = labelVis[i];
-    data[o + 12] = 0; data[o + 13] = s.band; data[o + 14] = (s.band - 1) * LANE;
+    data[o + 8] = s.lit ? 5 : 0; data[o + 9] = s.lit ? .7 : 0; data[o + 10] = s.seed; data[o + 11] = labelVis[i];
+    data[o + 12] = 0; data[o + 13] = s.band; data[o + 14] = (s.band - 1) * LANE; data[o + 15] = s.lit ? 1 : 0;
   }
   const gU = seg(p, .75, .875);
   for (let b = 0; b < 3; b++) {
@@ -708,9 +757,8 @@ function frame(p, time) {
 
   shared.uTime.value = time;
   groundU.uSquash.value = Math.max(.3, Math.cos(pitch));
-  const ramp = (a, b) => { const t = clamp((p - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); };   // slow in, slow out
-  veilU.uDim.value = .5 * ramp(.3, .78);                    // the ground steps back so the lines carry the frame
-  veilU.uSky.value = ramp(.2, .5);
+  veilU.uDim.value = .5 * ramp(p, .3, .78);                    // the ground steps back so the lines carry the frame
+  veilU.uSky.value = seg(p, 0, .4);                         // the sky closes in step with the tilt, so the map's far edge never shows
 
   const sa = seg(p, .5, .66);
   sat.visible = sa > .001;
@@ -721,25 +769,22 @@ function frame(p, time) {
   }
   renderer.render(scene, cam);
 
-  // DOM: icon, headline, HUD (written only when values change)
-  const pre = seg(p, .75, .82), hit = seg(p, .865, .93), ia = .3 * pre + .7 * hit;
-  appEl.style.opacity = ia.toFixed(3);
-  appEl.style.transform = `scale(${(lerp(.8, .86, pre) + .14 * hit).toFixed(4)})`;
-  appEl.style.setProperty('--glow', (.5 * hit).toFixed(3));
+  // DOM: icon and headline (a style is written only when its value changes)
+  const pre = seg(p, .75, .82), hit = seg(p, .865, .93);
+  put(appEl, 'opacity', (.3 * pre + .7 * hit).toFixed(3));
+  put(appEl, 'transform', `scale(${(lerp(.8, .86, pre) + .14 * hit).toFixed(4)})`);
+  put(glowEl, 'opacity', (.5 * hit).toFixed(3));
   const nowArrived = p > .875;
   if (nowArrived !== arrived) { arrived = nowArrived; appEl.classList.toggle('arrived', arrived); }
   const ha = seg(p, .915, .985);
-  headEl.style.opacity = ha.toFixed(3);
-  headEl.style.transform = `translate3d(0, ${((1 - ha) * 8).toFixed(2)}px, 0)`;
-  hintEl.style.opacity = (.8 * (1 - seg(p, .01, .06))).toFixed(3);
-  const stage = p < .2 ? 0 : p < .45 ? 1 : p < .75 ? 2 : 3;
-  stageShown = stage;
-  if (linked !== linkedShown) { linkedShown = linked; $('hudLinked').textContent = String(linked).padStart(3, '0'); }
+  put(headEl, 'opacity', ha.toFixed(3));
+  put(headEl, 'transform', `translate3d(0, ${((1 - ha) * 8).toFixed(2)}px, 0)`);
+  put(hintEl, 'opacity', (.8 * (1 - seg(p, 0, .03))).toFixed(3));
 }
 
 /* ───────────────────────── scroll → spring → frame ───────────────────────── */
 // Scroll sets the target; a critically damped spring (no overshoot, velocity carried) follows it.
-const scrollTarget = () => { const range = hero.offsetHeight - H; return range > 0 ? clamp((window.scrollY - hero.offsetTop) / range) : 1; };
+const scrollTarget = () => (scrollRange > 0 ? clamp((window.scrollY - heroTop) / scrollRange) : 1);
 let x = reduceMotion ? 1 : 0, v = 0, forced = null, visible = true, last = 0, raf = 0, fps = 0;
 const omega = 2 * Math.PI / CFG.spring;
 
@@ -759,7 +804,7 @@ function tick(now) {
   if (visible) raf = requestAnimationFrame(tick);
 }
 const kick = () => { if (!raf && visible && !reduceMotion) { last = 0; raf = requestAnimationFrame(tick); } };
-const still = () => frame(1, 0);                            // reduced motion: the converged state, as a still
+const still = () => { camDirty = true; frame(forced ?? 1, 0); };   // reduced motion: the converged state, as a still
 
 let debugUI = null;
 if (debug && !reduceMotion) {
@@ -767,21 +812,23 @@ if (debug && !reduceMotion) {
   el.innerHTML = `<input type="range" min="0" max="1" step="0.001" value="0" aria-label="Scroll progress"><output></output>`;
   document.body.append(el);
   const input = el.firstChild, out = el.lastChild; let own = false;
-  input.addEventListener('input', () => { own = true; window.scrollTo(0, hero.offsetTop + input.value * (hero.offsetHeight - H)); });
+  input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
   input.addEventListener('change', () => { own = false; });
-  debugUI = (p) => { if (!own) input.value = p; out.textContent = `p ${p.toFixed(3)} · s${stageShown + 1} · ${Math.round(fps)} fps`; };
+  debugUI = (p) => { if (!own) input.value = p; out.textContent = `p ${p.toFixed(3)} · ${Math.round(fps)} fps`; };
 }
 
 new ResizeObserver(() => { layout(); reduceMotion ? still() : kick(); }).observe(pin);
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; kick(); }).observe(pin);
-map.on('load', () => { layout(); reduceMotion ? still() : kick(); });
+map.on('styledata', () => { camDirty = true; });
 if (reduceMotion) map.on('idle', still);
+canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; layout(); reduceMotion ? still() : kick(); });
 layout();
 if (reduceMotion) still(); else { x = scrollTarget(); kick(); }
 
+window.__timeitReady = true;
+document.documentElement.classList.remove('failed'); document.documentElement.classList.add('js');   // an early stray error must not strand the still
 // Hook for tests and tooling: __timeit.set(0.6) freezes progress, __timeit.set(null) hands it back to scroll.
 window.__timeit = { set(p) { forced = p == null ? null : clamp(+p); if (reduceMotion) still(); else kick(); }, get progress() { return x; }, get fps() { return fps; }, stations: N, regions: regions.length };
 </script>
-<noscript><p style="padding:24px">Every station. One source.</p></noscript>
 </body>
 </html>
