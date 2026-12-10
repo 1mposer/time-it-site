@@ -76,8 +76,6 @@
   .app img { position: relative; display: block; width: 100%; height: 100%; border-radius: 22.5%; box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; }
   .app .halo { position: absolute; inset: -1px; border-radius: 23.5%; border: 1px solid var(--accent); opacity: 0; }
   .app.arrived .halo { animation: halo 1100ms var(--ease) 1 both; }
-  .app.breathe img, .app.breathe .glow { animation: breathe 1300ms ease-in-out 2 both; }
-  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
   @keyframes halo { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
 
   /* The trunk is the punctuation: one sentence on each side of the vertical axis. */
@@ -142,7 +140,7 @@
   @media (prefers-reduced-motion: reduce) {
     .js #hero, .js .pin { height: 100vh; height: 100svh; }
     .hint { display: none; }
-    .app.arrived .halo, .app.breathe img, .app.breathe .glow { animation: none; }
+    .app.arrived .halo { animation: none; }
     .site-head { transform: none !important; }
     #aboutTitle, #aboutTitle::after { animation: none !important; }
     .js .after > * { opacity: 1; transform: none; transition: none; }
@@ -172,7 +170,7 @@
       <span class="halo"></span>
       <img src="assets/timeit-icon.png" alt="" width="256" height="256" decoding="async">
     </div>
-    <h1 class="headline" id="headline" aria-label="Scattered data. Unified signal."><span class="l" aria-hidden="true">Scattered data.</span><span class="r" aria-hidden="true">Unified signal.</span></h1>
+    <h1 class="headline" id="headline" aria-label="Scattered data, unified signal"><span class="l" aria-hidden="true">Scattered data</span><span class="r" aria-hidden="true">Unified signal</span></h1>
     </div>
     <div class="legend" id="legend" aria-hidden="true"></div>
     <div class="hint" id="hint" aria-hidden="true">Scroll</div>
@@ -912,8 +910,8 @@ const SEEN_KEY = 'timeit.hero.seen';
 const seen = { get: () => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } },
   set: (on) => { try { on ? localStorage.setItem(SEEN_KEY, '1') : localStorage.removeItem(SEEN_KEY); } catch { /* storage blocked: hold once per load */ } } };
 if (params.has('fresh')) seen.set(false);
-let finishedOnce = seen.get(), breathing = false, breathTimer = 0;
-const BREATH_MS = 1300;
+let finishedOnce = seen.get(), settling = false, settleTimer = 0;
+const SETTLE_MS = 700;   // the header marks fade in over this long; the page opens up when they have landed
 // What the app is. The text moves into the pinned hero: once the sequence has
 // finished, scrolling on moves the scene to the right and the text arrives on the left-hand line. With reduced
 // motion it stays a plain section under the hero and comes in as it enters the window.
@@ -955,11 +953,11 @@ function tick(now) {
   const target = forced ?? scrollTarget();
   if (forced != null) { x = forced; v = 0; }
   else DRIVERS[driver](target, dt);
-  if (!finishedOnce && !breathing && x >= .995) {           // arrived: the logo breathes twice, and only then does the page open up
-    breathing = true; appEl.classList.add('breathe');
-    breathTimer = setTimeout(() => { finishedOnce = true; breathing = false; seen.set(true); setLock(); }, reduceMotion ? 0 : 2 * BREATH_MS);
+  if (!finishedOnce && !settling && x >= .995) {            // arrived: the header marks fade in, and then the page opens up
+    settling = true;
+    settleTimer = setTimeout(() => { finishedOnce = true; settling = false; seen.set(true); setLock(); }, reduceMotion ? 0 : SETTLE_MS);
   }
-  setHeader(finishedOnce && x >= .995);
+  setHeader(x >= .995);
   pan(dt);
   frame(clamp(x), now / 1000);
   if (debugUI) debugUI(clamp(x));
@@ -987,7 +985,7 @@ if (debug && !reduceMotion) {
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
   holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
-  replay.addEventListener('click', () => { x = 0; v = 0; clearTimeout(breathTimer); seen.set(false); finishedOnce = breathing = false; appEl.classList.remove('breathe'); setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
+  replay.addEventListener('click', () => { x = 0; v = 0; clearTimeout(settleTimer); seen.set(false); finishedOnce = settling = false; setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
