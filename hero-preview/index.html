@@ -6,7 +6,8 @@
 <title>Time it</title>
 <meta name="description" content="Time it brings more than a hundred UAE weather stations together into one source of truth.">
 <meta name="color-scheme" content="dark">
-<link rel="icon" type="image/png" href="assets/timeit-icon.png">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/timeit-icon.png">
 <meta property="og:title" content="Time it">
 <meta property="og:description" content="Every station. One source.">
@@ -146,7 +147,7 @@ const CFG = {
   lines: 36, linesMobile: 22,     // how many stations raise a line; the rest stay as dots (a visual aid, not a census)
   particles: 260, particlesMobile: 120,
   regions: 4,                // k for automatic clustering when stations carry no "region"
-  spring: 0.16,              // perceptual duration (s) of the critically damped scroll follower
+  spring: 0.6,               // perceptual duration (s) of the critically damped scroll follower: wheel notches glide, never step
   dotSpacing: 11,            // px between ground dots at the flat framing
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -504,11 +505,12 @@ regions.map((r, i) => i).sort((a, b) => regions[a].d - regions[b].d)
 const map = new maplibregl.Map({
   container: 'map', style: fallbackStyle(land), interactive: false, attributionControl: false, trackResize: false,
   center: centre, zoom: 5.5, maxPitch: 60, fadeDuration: 0, renderWorldCopies: false,
+  pixelRatio: 1,                                           // the map is a dim backdrop; half the pixels, none of the look
 });
 tileStyle().then((st) => { if (st) map.setStyle(st); });
 
 /* three.js overlay: one canvas, a handful of draw calls */
-const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: (window.devicePixelRatio || 1) < 2, premultipliedAlpha: true, powerPreference: 'high-performance' });
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
 const cam = new THREE.OrthographicCamera(0, 1, 0, 1, .1, 4000); cam.position.z = 2000;
