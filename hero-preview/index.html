@@ -88,8 +88,11 @@
   .credit a { color: inherit; text-decoration: underline; text-decoration-color: var(--track); text-underline-offset: 3px; }
 
   .debug { position: fixed; z-index: 10; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--card); box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; font: 11px/1 var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .debug input { width: min(32vw, 420px); accent-color: var(--accent); }
-  .debug select { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--track); border-radius: 8px; padding: 5px 8px; color-scheme: dark; }
+  .debug { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); }
+  .debug input[type=range] { width: min(26vw, 320px); accent-color: var(--accent); }
+  .debug label { display: inline-flex; align-items: center; gap: 5px; }
+  .debug label input { width: auto; }
+  .debug button, .debug select { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--track); border-radius: 8px; padding: 5px 8px; color-scheme: dark; }
   .debug output { min-width: 15ch; }
 
   @media (max-width: 720px) { :root { --icon: 62px; } .legend { gap: 12px; font-size: 10px; right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; } .hint { bottom: calc(var(--ui-b) + 26px); } }
@@ -824,6 +827,11 @@ const DRIVERS = {
 };
 const params = new URLSearchParams(location.search);
 let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'play';
+// Scroll length of the hero in screens (?len=4|8|12), and hold (?hold=1): the page cannot scroll past the hero until the sequence has finished.
+let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') === '1';
+const applyLen = () => { if (reduceMotion) return; hero.style.height = len * 100 + 'vh'; heroTop = hero.offsetTop; scrollRange = hero.offsetHeight - H; };
+applyLen();
+addEventListener('scroll', () => { if (hold && x < .995 && window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange); }, { passive: true });
 
 function tick(now) {
   raf = 0;
@@ -842,9 +850,13 @@ const still = () => { camDirty = true; frame(forced ?? 1, 0); };   // reduced mo
 let debugUI = null;
 if (debug && !reduceMotion) {
   const el = document.createElement('div'); el.className = 'debug';
-  el.innerHTML = `<select aria-label="Scroll driver">${Object.keys(DRIVERS).map((k) => `<option${k === driver ? ' selected' : ''}>${k}</option>`).join('')}</select><select aria-label="Camera move">${Object.keys(CAMS).map((k) => `<option${k === camMode ? ' selected' : ''}>${k}</option>`).join('')}</select><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Scroll progress"><output></output>`;
+  el.innerHTML = `<select aria-label="Scroll driver">${Object.keys(DRIVERS).map((k) => `<option${k === driver ? ' selected' : ''}>${k}</option>`).join('')}</select><select aria-label="Camera move">${Object.keys(CAMS).map((k) => `<option${k === camMode ? ' selected' : ''}>${k}</option>`).join('')}</select><select aria-label="Scroll length">${[4, 8, 12].map((n) => `<option value="${n}"${n === len ? ' selected' : ''}>${n} screens</option>`).join('')}</select><label><input type="checkbox"${hold ? ' checked' : ''}> hold</label><button type="button">replay</button><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Scroll progress"><output></output>`;
   document.body.append(el);
-  const pick = el.firstChild, camPick = pick.nextSibling, input = camPick.nextSibling, out = el.lastChild; let own = false;
+  const pick = el.firstChild, camPick = pick.nextSibling, lenPick = camPick.nextSibling, holdBox = lenPick.nextSibling.firstChild, replay = lenPick.nextSibling.nextSibling, input = replay.nextSibling, out = el.lastChild; let own = false;
+  const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
+  lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
+  holdBox.addEventListener('change', () => { hold = holdBox.checked; remember('hold', hold ? 1 : 0); });
+  replay.addEventListener('click', () => { x = 0; v = 0; const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
