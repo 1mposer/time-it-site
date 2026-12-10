@@ -56,6 +56,7 @@
      bottom furniture inside the small viewport and clear of the home indicator. */
   .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground); contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
   @supports (height: 100lvh) { .js .pin { height: 100lvh; --ui-b: calc(100lvh - 100svh + clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); } }
+  .js.locked main > :not(#hero), .js.locked .credit { display: none; }   /* hold: the page ends at the hero until the sequence has played once */
   .failed #map, .failed #fx, .failed .legend, .failed .hint { display: none; }
   #map, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   #map { pointer-events: none; }
@@ -152,7 +153,6 @@ const CFG = {
   pitch: 55, pitchMobile: 35, bearing: -11,
   lines: 36, linesMobile: 22,     // how many stations raise a line; the rest stay as dots (a visual aid, not a census)
   particles: 260, particlesMobile: 120,
-  regions: 4,                // k for automatic clustering when stations carry no "region"
   spring: 0.6,               // perceptual duration (s) of the critically damped scroll follower: wheel notches glide, never step
   dotSpacing: 11,            // px between ground dots at the flat framing
 };
@@ -194,7 +194,7 @@ async function loadStations() {
     const g = s.geometry && s.geometry.coordinates, q = s.properties || s;
     const lng = +(g ? g[0] : s.lng ?? s.lon ?? s.longitude), lat = +(g ? g[1] : s.lat ?? s.latitude);
     const temp = q.temp_c ?? q.temp ?? q.temperature;
-    return { lng, lat, temp: temp == null ? null : +temp, region: q.region ?? null };
+    return { lng, lat, temp: temp == null ? null : +temp };
   }).filter((s) => Number.isFinite(s.lng) && Number.isFinite(s.lat));
   if (!list.length) throw new Error('stations: no usable coordinates');
   list.sort((a, b) => a.lng - b.lng);                    // west → east; index = wave order
@@ -206,40 +206,38 @@ async function loadStations() {
   return list;
 }
 
-// Regional bundles come from the data: the "region" field when present, otherwise k-means.
+// Bundles are built for balance: the stations are split at the screen's vertical axis, each side is clustered
+// into two bundles, and each side raises the same number of lines. Everything comes from the data.
 function buildRegions(st) {
-  const n = st.length;
-  let keys;
-  if (st.every((s) => s.region != null)) keys = st.map((s) => String(s.region));
-  else {
-    const k = Math.min(CFG.regions, n), cosLat = Math.cos(st.reduce((a, s) => a + s.lat, 0) / n * Math.PI / 180);
-    const P = st.map((s) => [s.lng * cosLat, s.lat]);
-    const cen = [P[0].slice()];                            // farthest-point seeding, deterministic
-    while (cen.length < k) {
-      let best = 0, bd = -1;
-      P.forEach((p, i) => { const d = Math.min(...cen.map((c) => Math.hypot(p[0] - c[0], p[1] - c[1]))); if (d > bd) { bd = d; best = i; } });
-      cen.push(P[best].slice());
-    }
-    const asg = new Array(n).fill(0);
+  const n = st.length, lo = Math.min(...st.map((s) => s.lng)), hi = Math.max(...st.map((s) => s.lng)), axis = (lo + hi) / 2;
+  const cosLat = Math.cos(st.reduce((a, s) => a + s.lat, 0) / n * Math.PI / 180);
+  const dist = (a, b) => Math.hypot((st[a].lng - st[b].lng) * cosLat, st[a].lat - st[b].lat);
+  const split = (idx) => {                                 // two clusters, seeded from the two stations farthest apart
+    if (idx.length < 4) return [idx];
+    let a = idx[0], b = idx[0];
+    for (const i of idx) if (dist(i, idx[0]) > dist(a, idx[0])) a = i;
+    for (const i of idx) if (dist(i, a) > dist(b, a)) b = i;
+    let cen = [[st[a].lng, st[a].lat], [st[b].lng, st[b].lat]], asg = [];
     for (let it = 0; it < 24; it++) {
-      P.forEach((p, i) => { let b = 0, bd = Infinity; cen.forEach((c, j) => { const d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < bd) { bd = d; b = j; } }); asg[i] = b; });
-      cen.forEach((c, j) => { let x = 0, y = 0, m = 0; P.forEach((p, i) => { if (asg[i] === j) { x += p[0]; y += p[1]; m++; } }); if (m) { c[0] = x / m; c[1] = y / m; } });
+      asg = idx.map((i) => (Math.hypot((st[i].lng - cen[0][0]) * cosLat, st[i].lat - cen[0][1]) <= Math.hypot((st[i].lng - cen[1][0]) * cosLat, st[i].lat - cen[1][1]) ? 0 : 1));
+      cen = cen.map((c, k) => { const m = idx.filter((_, q) => asg[q] === k); return m.length ? [m.reduce((s2, i) => s2 + st[i].lng, 0) / m.length, m.reduce((s2, i) => s2 + st[i].lat, 0) / m.length] : c; });
     }
-    keys = asg.map(String);
-  }
-  const map = new Map();
-  st.forEach((s, i) => { if (!map.has(keys[i])) map.set(keys[i], []); map.get(keys[i]).push(i); });
-  const regions = [...map.values()].map((idx) => {
+    return [0, 1].map((k) => idx.filter((_, q) => asg[q] === k)).filter((g) => g.length);
+  };
+  const all = st.map((_, i) => i), sides = [all.filter((i) => st[i].lng < axis), all.filter((i) => st[i].lng >= axis)].filter((g) => g.length);
+  const total = isMobile ? CFG.linesMobile : CFG.lines, perSide = Math.min(Math.floor(total / sides.length), ...sides.map((g) => g.length));
+  const regions = [];
+  sides.forEach((side) => split(side).forEach((idx) => {
     const lng = idx.reduce((a, i) => a + st[i].lng, 0) / idx.length, lat = idx.reduce((a, i) => a + st[i].lat, 0) / idx.length;
-    return { idx, lng, lat };
-  }).sort((a, b) => a.lng - b.lng);
-  const budget = isMobile ? CFG.linesMobile : CFG.lines;
+    regions.push({ idx, lng, lat, quota: Math.max(2, Math.round(perSide * idx.length / side.length)) });
+  }));
+  regions.sort((a, b) => a.lng - b.lng);
   regions.forEach((r, ri) => {
     const dmax = Math.max(1e-6, ...r.idx.map((i) => Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat)));
     const spacing = 1.6;       // strands stay side by side in the bundle, grouped by colour
     r.idx.forEach((i) => { st[i].r = ri; st[i].near = Math.hypot(st[i].lng - r.lng, st[i].lat - r.lat) / dmax; st[i].strand = 0; st[i].lit = false; });
-    // A spread-out sample of each region raises a line: farthest-point picks, in proportion to the region's size.
-    const quota = Math.min(r.idx.length, Math.max(2, Math.round(budget * r.idx.length / n))), lit = [r.idx[0]];
+    // A spread-out sample of each bundle raises a line: farthest-point picks.
+    const quota = Math.min(r.idx.length, r.quota), lit = [r.idx[0]];
     while (lit.length < quota) {
       let best = -1, bd = -1;
       for (const i of r.idx) { if (lit.includes(i)) continue; const d = Math.min(...lit.map((j) => Math.hypot(st[i].lng - st[j].lng, st[i].lat - st[j].lat))); if (d > bd) { bd = d; best = i; } }
@@ -700,15 +698,15 @@ let warned = false;
 // Camera moves: each maps progress to tilt (k, 0 flat → 1 full pitch), a bearing in degrees and a zoom offset.
 // Pick one with ?cam=<name>, or from the ?debug bar.
 const CAMS = {
-  glide: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k, -.3 * k]; },            // default: slow in, slow out, over the first 60 %
+  glide: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k, -.3 * k]; },            // slow in, slow out, over the first 60 %
   long: (p) => { const k = ramp(p, 0, .9); return [k, CFG.bearing * k, -.3 * k]; },             // one unbroken move that lasts almost the whole sequence
   late: (p) => { const k = ramp(p, .14, .62); return [k, CFG.bearing * k, -.3 * k]; },          // holds the flat map first, then eases over
-  orbit: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k - 12 * ramp(p, .08, 1), -.3 * k]; },   // tilt, plus a slow turn that never stops
+  orbit: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k - 12 * ramp(p, .08, 1), -.3 * k]; },   // default: tilt, plus a slow turn that never stops
   push: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k, -.3 * k + .4 * ramp(p, .3, 1)]; },    // tilt, then a slow push in toward the network
   quick: (p) => { const k = seg(p, 0, .4); return [k, CFG.bearing * k, -.3 * k]; },             // the previous move: fast start, early finish
   fixed: () => [1, CFG.bearing, -.3],                                                           // no move at all: tilted from the start
 };
-let camMode = CAMS[new URLSearchParams(location.search).get('cam')] ? new URLSearchParams(location.search).get('cam') : 'glide';
+let camMode = CAMS[new URLSearchParams(location.search).get('cam')] ? new URLSearchParams(location.search).get('cam') : 'orbit';
 let camK = 0;
 function setCamera(p) {
   const [k, bearing, dz] = CAMS[camMode](p), sig = k * 1e6 + bearing * 1e3 + dz;
@@ -724,7 +722,7 @@ function frame(p, time) {
   setCamera(p);
   const pitch = map.getPitch() * Math.PI / 180, sinP = Math.sin(pitch), sinMax = Math.sin(pitchMax * Math.PI / 180);
   const lift = sinP / sinMax;                               // lines have no height when seen from straight above
-  const cg = map.project(centre), cx = cg.x;
+  const cg = map.project(centre), cx = W / 2;               // the satellite, the trunk and the icon share the screen's centre line
   const cy = lerp(cg.y, coreY, lift);
   const sc = clamp(W / 62, 10, 21), tiltC = Math.cos(SAT_TILT);
   const footY = cy + 1.42 * sc * tiltC * lift, tipY = cy - 3.15 * sc * tiltC;   // lines feed the foot of the body; the trunk leaves the antenna
@@ -850,11 +848,14 @@ DRIVERS.adaptive = (t, dt) => {
 };
 const params = new URLSearchParams(location.search);
 let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'adaptive';
-// Scroll length of the hero in screens (?len=4|8|12), and hold (?hold=1): the page cannot scroll past the hero until the sequence has finished.
-let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') === '1';
+// Scroll length of the hero in screens (?len=4|8|12). Hold (on by default, ?hold=0 turns it off): until the sequence has
+// finished once, the page simply ends at the hero. Nothing below exists yet, so there is nothing to scroll into and no snap-back.
+let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') !== '0';
 const applyLen = () => { if (reduceMotion) return; hero.style.height = len * 100 + 'vh'; heroTop = hero.offsetTop; scrollRange = hero.offsetHeight - H; };
 applyLen();
-addEventListener('scroll', () => { if (hold && x < .995 && window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange); }, { passive: true });
+let finishedOnce = false;
+const setLock = () => document.documentElement.classList.toggle('locked', hold && !finishedOnce && !reduceMotion);
+setLock();
 
 function tick(now) {
   raf = 0;
@@ -863,6 +864,7 @@ function tick(now) {
   const target = forced ?? scrollTarget();
   if (forced != null) { x = forced; v = 0; }
   else DRIVERS[driver](target, dt);
+  if (!finishedOnce && x >= .995) { finishedOnce = true; setLock(); }
   frame(clamp(x), now / 1000);
   if (debugUI) debugUI(clamp(x));
   if (visible) raf = requestAnimationFrame(tick);
@@ -888,8 +890,8 @@ if (debug && !reduceMotion) {
   const pick = $('dDriver'), camPick = $('dCam'), lenPick = $('dLen'), holdBox = $('dHold'), replay = $('dReplay'), input = $('dScrub'), out = $('dOut'); let own = false;
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
-  holdBox.addEventListener('change', () => { hold = holdBox.checked; remember('hold', hold ? 1 : 0); });
-  replay.addEventListener('click', () => { x = 0; v = 0; const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
+  holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
+  replay.addEventListener('click', () => { x = 0; v = 0; finishedOnce = false; setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
