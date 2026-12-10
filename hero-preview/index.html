@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png?v=2">
 <link rel="apple-touch-icon" href="assets/timeit-icon.png">
 <meta property="og:title" content="Time it">
-<meta property="og:description" content="Scattered data. One signal.">
+<meta property="og:description" content="Scattered data. Unified signal.">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
@@ -75,6 +75,8 @@
   .app img { position: relative; display: block; width: 100%; height: 100%; border-radius: 22.5%; box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; }
   .app .halo { position: absolute; inset: -1px; border-radius: 23.5%; border: 1px solid var(--accent); opacity: 0; }
   .app.arrived .halo { animation: halo 1100ms var(--ease) 1 both; }
+  .app.breathe img, .app.breathe .glow { animation: breathe 1300ms ease-in-out 2 both; }
+  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
   @keyframes halo { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
 
   /* The trunk is the punctuation: one sentence on each side of the vertical axis. */
@@ -103,7 +105,7 @@
   @media (prefers-reduced-motion: reduce) {
     .js #hero, .js .pin { height: 100vh; height: 100svh; }
     .hint { display: none; }
-    .app.arrived .halo { animation: none; }
+    .app.arrived .halo, .app.breathe img, .app.breathe .glow { animation: none; }
   }
 </style>
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
@@ -123,7 +125,7 @@
       <span class="halo"></span>
       <img src="assets/timeit-icon.png" alt="" width="256" height="256" decoding="async">
     </div>
-    <h1 class="headline" id="headline" aria-label="Scattered data. One signal."><span class="l" aria-hidden="true">Scattered data.</span><span class="r" aria-hidden="true">One signal.</span></h1>
+    <h1 class="headline" id="headline" aria-label="Scattered data. Unified signal."><span class="l" aria-hidden="true">Scattered data.</span><span class="r" aria-hidden="true">Unified signal.</span></h1>
     <div class="legend" id="legend" aria-hidden="true"></div>
     <div class="hint" id="hint" aria-hidden="true">Scroll</div>
   </div>
@@ -853,7 +855,8 @@ let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'adaptive';
 let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') !== '0';
 const applyLen = () => { if (reduceMotion) return; hero.style.height = len * 100 + 'vh'; heroTop = hero.offsetTop; scrollRange = hero.offsetHeight - H; };
 applyLen();
-let finishedOnce = false;
+let finishedOnce = false, breathing = false, breathTimer = 0;
+const BREATH_MS = 1300;
 const setLock = () => document.documentElement.classList.toggle('locked', hold && !finishedOnce && !reduceMotion);
 setLock();
 
@@ -864,7 +867,10 @@ function tick(now) {
   const target = forced ?? scrollTarget();
   if (forced != null) { x = forced; v = 0; }
   else DRIVERS[driver](target, dt);
-  if (!finishedOnce && x >= .995) { finishedOnce = true; setLock(); }
+  if (!finishedOnce && !breathing && x >= .995) {           // arrived: the logo breathes twice, and only then does the page open up
+    breathing = true; appEl.classList.add('breathe');
+    breathTimer = setTimeout(() => { finishedOnce = true; breathing = false; setLock(); }, reduceMotion ? 0 : 2 * BREATH_MS);
+  }
   frame(clamp(x), now / 1000);
   if (debugUI) debugUI(clamp(x));
   if (visible) raf = requestAnimationFrame(tick);
@@ -891,7 +897,7 @@ if (debug && !reduceMotion) {
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
   holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
-  replay.addEventListener('click', () => { x = 0; v = 0; finishedOnce = false; setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
+  replay.addEventListener('click', () => { x = 0; v = 0; clearTimeout(breathTimer); finishedOnce = breathing = false; appEl.classList.remove('breathe'); setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
