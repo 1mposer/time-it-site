@@ -855,7 +855,13 @@ let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'adaptive';
 let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') !== '0';
 const applyLen = () => { if (reduceMotion) return; hero.style.height = len * 100 + 'vh'; heroTop = hero.offsetTop; scrollRange = hero.offsetHeight - H; };
 applyLen();
-let finishedOnce = false, breathing = false, breathTimer = 0;
+// The hold happens once per device: when the sequence has played through, a note is kept in this browser's own
+// storage and later visits are never held again. ?fresh forgets the note (so does "replay" in the debug bar).
+const SEEN_KEY = 'timeit.hero.seen';
+const seen = { get: () => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } },
+  set: (on) => { try { on ? localStorage.setItem(SEEN_KEY, '1') : localStorage.removeItem(SEEN_KEY); } catch { /* storage blocked: hold once per load */ } } };
+if (params.has('fresh')) seen.set(false);
+let finishedOnce = seen.get(), breathing = false, breathTimer = 0;
 const BREATH_MS = 1300;
 const setLock = () => document.documentElement.classList.toggle('locked', hold && !finishedOnce && !reduceMotion);
 setLock();
@@ -869,7 +875,7 @@ function tick(now) {
   else DRIVERS[driver](target, dt);
   if (!finishedOnce && !breathing && x >= .995) {           // arrived: the logo breathes twice, and only then does the page open up
     breathing = true; appEl.classList.add('breathe');
-    breathTimer = setTimeout(() => { finishedOnce = true; breathing = false; setLock(); }, reduceMotion ? 0 : 2 * BREATH_MS);
+    breathTimer = setTimeout(() => { finishedOnce = true; breathing = false; seen.set(true); setLock(); }, reduceMotion ? 0 : 2 * BREATH_MS);
   }
   frame(clamp(x), now / 1000);
   if (debugUI) debugUI(clamp(x));
@@ -897,7 +903,7 @@ if (debug && !reduceMotion) {
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
   holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
-  replay.addEventListener('click', () => { x = 0; v = 0; clearTimeout(breathTimer); finishedOnce = breathing = false; appEl.classList.remove('breathe'); setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
+  replay.addEventListener('click', () => { x = 0; v = 0; clearTimeout(breathTimer); seen.set(false); finishedOnce = breathing = false; appEl.classList.remove('breathe'); setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
