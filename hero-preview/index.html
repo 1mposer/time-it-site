@@ -45,8 +45,7 @@
     --icon: 80px;
     --icon-y: max(66px, 12vh);
     --gutter: calc(max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-left, 0px)) + 11.5px);   /* optical left edge shared by the header mark and the text */
-    /* The finished scene's own backdrop (night sky easing down to the ground), so the space it leaves when it moves is the same shade. */
-    --backdrop: linear-gradient(#11140f 0, #11140f 32%, #12150f 37%, #131510 42%, #131712 47%, #141813 53%, #151914 58%, #161915 80%);
+    --backdrop: none;   /* set by the script: the finished scene's own sky, speckled like the scene so it cannot band */
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -57,7 +56,7 @@
   .js #hero { height: 800vh; }   /* twice the scroll per step of the sequence, so the play has room to be watched */
   /* Pinned at the large viewport so no strip shows under it when a phone's URL bar collapses; --ui-b keeps the
      bottom furniture inside the small viewport and clear of the home indicator. */
-  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground) var(--backdrop); contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
+  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground) var(--backdrop) 0 0 / 256px 100% repeat-x; contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
   @supports (height: 100lvh) { .js .pin { height: 100lvh; --ui-b: calc(100lvh - 100svh + clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); } }
   .js.locked main > :not(#hero), .js.locked .credit { display: none; }   /* hold: the page ends at the hero until the sequence has played once */
   .failed #map, .failed #fx, .failed .legend, .failed .hint { display: none; }
@@ -97,7 +96,7 @@
   /* The scene (map, lines, icon, headline) moves as one when the camera pans; its left edge dissolves into the same backdrop the page keeps behind it. */
   .stage { position: absolute; inset: 0; }
   .js .stage { will-change: transform; }
-  .stage::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28vw; background: var(--backdrop); -webkit-mask-image: linear-gradient(to left, #0000, #000); mask-image: linear-gradient(to left, #0000, #000); opacity: var(--pan, 0); pointer-events: none; }
+  .stage::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28vw; background: var(--backdrop) 0 0 / 256px 100% repeat-x; -webkit-mask-image: linear-gradient(to left, #0000, #000); mask-image: linear-gradient(to left, #0000, #000); opacity: var(--pan, 0); pointer-events: none; }
   /* After the pan: what the app is, set on the page's left-hand line (the same line as the GitHub mark). */
   .about-pan { position: absolute; left: var(--gutter); top: 50vh; top: 50svh; width: min(36vw, 540px); margin: 0; text-align: left; opacity: 0; will-change: transform, opacity; }
   .about-pan h2 { margin: 0 0 .42em; font-weight: 300; font-size: clamp(40px, 4.8vw, 76px); line-height: 1; letter-spacing: -.035em; color: var(--ink); }
@@ -112,7 +111,7 @@
   /* Phone, upright: no room beside the scene, so it draws back to the top half and the text arrives under it, on the centre line. */
   @media (max-width: 720px) and (orientation: portrait) {
     .stage { transform-origin: 50% 0; }
-    .stage::after { width: 100%; background-size: 100% calc(100% / var(--s, 1)); background-repeat: no-repeat;   /* drawn at the page's scale, not the shrunken scene's */
+    .stage::after { width: 100%; background-size: 256px calc(100% / var(--s, 1));   /* drawn at the page's scale, not the shrunken scene's */
       -webkit-mask-image: linear-gradient(to right, #000, #0000 24%, #0000 76%, #000), linear-gradient(to top, #000 4%, #0000 34%); mask-image: linear-gradient(to right, #000, #0000 24%, #0000 76%, #000), linear-gradient(to top, #000 4%, #0000 34%); }
     .about-pan { top: 72vh; top: 72svh; text-align: center; } .about-pan p { margin-left: auto; margin-right: auto; }
   }
@@ -493,7 +492,8 @@ const VEIL_FS = /* glsl */`
     float d = 1. - gl_FragCoord.y / uPx.y;                                // 0 top → 1 bottom
     float g = 1. - smoothstep(.12, .8, d); g = g * g * (3. - 2. * g);     // one long ramp down the frame, no visible band
     float a = clamp(uDim + (1. - uDim) * uSky * g, 0., 1.);
-    float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5;
+    vec3 q3 = fract(gl_FragCoord.xyx * .1031); q3 += dot(q3, q3.yzx + 33.33);
+    float n = fract((q3.x + q3.y) * q3.z) - .5;                           // even grain (a sine hash striped on some GPUs)
     a = clamp(a + n * (1.5 / 255.), 0., 1.);                              // dither: dark gradients band on 8-bit screens
     gl_FragColor = vec4(uNight * a, a);
   }`;
@@ -666,6 +666,26 @@ let dotScale = 1, builtFor = '', rebuildTimer = 0, heroTop = 0, scrollRange = 1,
 let heroVh = 800, panVh = 0, panRange = 0, q = 0, qv = 0;   // q: 0 scene centred, 1 scene moved to the right
 function measureScroll() { heroTop = hero.offsetTop; panRange = hero.offsetHeight * panVh / (heroVh + panVh); scrollRange = hero.offsetHeight - H - panRange; }
 
+// The backdrop behind the scene, and in the space the scene leaves when it moves: the finished frame's own sky (night at the top,
+// easing to the ground), drawn once per size as an image with the same kind of per-pixel speckle the veil uses. A plain CSS gradient
+// has only five colour steps to cross half the screen and shows each one as a band.
+const SKY = [[0, 17, 20, 15], [.32, 17, 20, 15], [.37, 18, 21, 15], [.42, 19, 21, 16], [.47, 19, 23, 18], [.53, 20, 24, 19], [.58, 21, 25, 20], [.8, 22, 25, 21], [1, 22, 25, 21]];
+let backdropFor = '', backdropUrl = '';
+function buildBackdrop(dpr) {
+  const key = `${H}@${dpr}`; if (key === backdropFor) return; backdropFor = key;
+  const w = Math.round(256 * dpr), hh = Math.max(1, Math.round(H * dpr)), cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+  const cx2 = cv.getContext('2d'), img = cx2.createImageData(w, hh), d = img.data;
+  for (let y = 0, i = 0, k = 0; y < hh; y++) {
+    const f = y / (hh - 1 || 1); while (k < SKY.length - 2 && f > SKY[k + 1][0]) k++;
+    const a = SKY[k], b = SKY[k + 1], u = clamp((f - a[0]) / (b[0] - a[0]));
+    const r = a[1] + (b[1] - a[1]) * u, g = a[2] + (b[2] - a[2]) * u, bl = a[3] + (b[3] - a[3]) * u;
+    for (let x = 0; x < w; x++, i += 4) { const n = Math.random() - Math.random(); d[i] = Math.round(r + n); d[i + 1] = Math.round(g + n); d[i + 2] = Math.round(bl + n); d[i + 3] = 255; }
+  }
+  cx2.putImageData(img, 0, 0);
+  cv.toBlob((blob) => { if (!blob || key !== backdropFor) return; const old = backdropUrl; backdropUrl = URL.createObjectURL(blob);
+    document.documentElement.style.setProperty('--backdrop', `url(${backdropUrl})`); if (old) URL.revokeObjectURL(old); });
+}
+
 function layout() {
   W = pin.clientWidth; H = pin.clientHeight;
   const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2);
@@ -681,7 +701,7 @@ function layout() {
   // offset* ignores the scroll-driven transforms, so the measure is the same at any progress
   iconY = appEl.offsetTop + appEl.offsetHeight - 2;                           // the trunk stops at the icon's lower edge
   coreY = Math.min(Math.max(H * .45, headEl.offsetTop + headEl.offsetHeight + 110), Math.max(H * .5, H * .76 - 120));
-  measureScroll();
+  measureScroll(); buildBackdrop(dpr);
   lastK = -1; camDirty = true;
   const key = `${W}x${H}@${base.zoom.toFixed(4)}`;
   if (key === builtFor) return;
