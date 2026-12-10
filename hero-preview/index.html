@@ -342,7 +342,7 @@ const GLSL_PATH = /* glsl */`
   // A line is one piece of geometry that bends like a reed: straight → to its regional node → to its lane at the core.
   vec2 pathAt(float t, vec4 A, vec4 B, vec4 D) {
     vec2 base = A.xy, node = A.zw; float H = B.x;
-    if (D.x > .5) return base + vec2(D.z * smoothstep(0., .22, t), -H * t);   // trunk lane: opens out of the antenna tip
+    if (D.x > .5) return base + vec2(D.z * smoothstep(.015, .3, t), -H * t);  // trunk lane: one thread at the antenna tip that opens into its lane, like water leaving a spout
     vec2 core = uCore + vec2(D.z, 0.);
     vec2 S = base + vec2(0., -H * t);
     vec2 R, F;
@@ -382,6 +382,8 @@ const BEAM_FS = /* glsl */`
   void main() {
     float grow = vB.w; if (grow <= 0. || vC.y <= 0.) discard;
     float px = abs(vSide) * vC.x, lw = vC.y, trunk = vC.z;
+    float spout = trunk > .5 ? smoothstep(0., .2, vT) : 1.;                    // the trunk leaves the tip hair-thin and fills out as it rises
+    lw *= mix(.22, 1., spout);
     float line = 1. - smoothstep(lw - .45, lw + .55, px);
     float halo = exp(-px * px / (2. * (vC.x * .42) * (vC.x * .42))) * (1. - smoothstep(.7, 1., abs(vSide))) * .16;   // a breath of light, not a glow
     float reveal = 1. - smoothstep(grow - .03, grow, vT);
@@ -389,7 +391,7 @@ const BEAM_FS = /* glsl */`
     float sky = trunk > .5 ? 1. : 1. - smoothstep(.55, 1., vT) * (1. - vB.z);   // lone lines dissolve into the sky until they reach the core
     float vis = reveal * sky;
     vec3 col = mix(vCol, vec3(1.), head * .55);
-    float a = clamp(line + halo, 0., 1.) * vis;
+    float a = clamp(line + halo * spout, 0., 1.) * vis * (trunk > .5 ? smoothstep(0., .012, vT) : 1.);
     gl_FragColor = vec4(col * a, a);
   }`;
 
