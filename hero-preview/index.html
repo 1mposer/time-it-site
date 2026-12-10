@@ -51,7 +51,7 @@
   html::-webkit-scrollbar { display: none; }
   html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
   #hero { position: relative; height: 100vh; height: 100svh; }
-  .js #hero { height: 400vh; }
+  .js #hero { height: 800vh; }   /* twice the scroll per step of the sequence, so the play has room to be watched */
   /* Pinned at the large viewport so no strip shows under it when a phone's URL bar collapses; --ui-b keeps the
      bottom furniture inside the small viewport and clear of the home indicator. */
   .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground); contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
