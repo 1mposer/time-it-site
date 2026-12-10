@@ -45,6 +45,8 @@
     --icon: 80px;
     --icon-y: max(66px, 12vh);
     --gutter: calc(max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-left, 0px)) + 11.5px);   /* optical left edge shared by the header mark and the text */
+    /* The finished scene's own backdrop (night sky easing down to the ground), so the space it leaves when it moves is the same shade. */
+    --backdrop: linear-gradient(#11140f 0, #11140f 32%, #12150f 37%, #131510 42%, #131712 47%, #141813 53%, #151914 58%, #161915 80%);
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -55,7 +57,7 @@
   .js #hero { height: 800vh; }   /* twice the scroll per step of the sequence, so the play has room to be watched */
   /* Pinned at the large viewport so no strip shows under it when a phone's URL bar collapses; --ui-b keeps the
      bottom furniture inside the small viewport and clear of the home indicator. */
-  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground); contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
+  .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground) var(--backdrop); contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
   @supports (height: 100lvh) { .js .pin { height: 100lvh; --ui-b: calc(100lvh - 100svh + clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); } }
   .js.locked main > :not(#hero), .js.locked .credit { display: none; }   /* hold: the page ends at the hero until the sequence has played once */
   .failed #map, .failed #fx, .failed .legend, .failed .hint { display: none; }
@@ -84,7 +86,7 @@
   .headline .r { grid-column: 3; text-align: left; }
 
   /* Header: arrives with the end of the sequence, one mark on each side of the axis. */
-  .site-head { position: fixed; z-index: 5; inset: 0 0 auto 0; display: flex; justify-content: space-between; align-items: center; height: calc(64px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-right, 0px)) 0 max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-left, 0px)); background: linear-gradient(var(--ground), #16191500); pointer-events: none; transition: opacity 700ms var(--ease), transform 700ms var(--ease), visibility 0s; }
+  .site-head { position: fixed; z-index: 5; inset: 0 0 auto 0; display: flex; justify-content: space-between; align-items: center; height: calc(64px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-right, 0px)) 0 max(clamp(8px, 2.2vw, 30px), env(safe-area-inset-left, 0px)); pointer-events: none; transition: opacity 700ms var(--ease), transform 700ms var(--ease), visibility 0s; }
   .site-head.right { justify-content: flex-end; gap: 4px; }
   .site-head a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ink-2); pointer-events: auto; transition: color 200ms; }
   .site-head a[href]:hover { color: var(--ink); }
@@ -92,10 +94,10 @@
   .site-head svg { width: 21px; height: 21px; fill: currentColor; }
   .js:not(.header-on) .site-head { opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity 400ms var(--ease), transform 400ms var(--ease), visibility 0s 400ms; }
 
-  /* The scene (map, lines, icon, headline) moves as one when the camera pans; its left edge dissolves into the ground. */
+  /* The scene (map, lines, icon, headline) moves as one when the camera pans; its left edge dissolves into the same backdrop the page keeps behind it. */
   .stage { position: absolute; inset: 0; }
   .js .stage { will-change: transform; }
-  .stage::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28vw; background: linear-gradient(to left, #16191500, var(--ground)); opacity: var(--pan, 0); pointer-events: none; }
+  .stage::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28vw; background: var(--backdrop); -webkit-mask-image: linear-gradient(to left, #0000, #000); mask-image: linear-gradient(to left, #0000, #000); opacity: var(--pan, 0); pointer-events: none; }
   /* After the pan: what the app is, set on the page's left-hand line (the same line as the GitHub mark). */
   .about-pan { position: absolute; left: var(--gutter); top: 50vh; top: 50svh; width: min(36vw, 540px); margin: 0; text-align: left; opacity: 0; will-change: transform, opacity; }
   .about-pan h2 { margin: 0 0 .42em; font-weight: 300; font-size: clamp(40px, 4.8vw, 76px); line-height: 1; letter-spacing: -.035em; color: var(--ink); }
@@ -110,7 +112,8 @@
   /* Phone, upright: no room beside the scene, so it draws back to the top half and the text arrives under it, on the centre line. */
   @media (max-width: 720px) and (orientation: portrait) {
     .stage { transform-origin: 50% 0; }
-    .stage::after { left: 0; width: 100%; background: linear-gradient(to right, var(--ground), #16191500 24%, #16191500 76%, var(--ground)), linear-gradient(to top, var(--ground) 4%, #16191500 34%); }
+    .stage::after { width: 100%; background-size: 100% calc(100% / var(--s, 1)); background-repeat: no-repeat;   /* drawn at the page's scale, not the shrunken scene's */
+      -webkit-mask-image: linear-gradient(to right, #000, #0000 24%, #0000 76%, #000), linear-gradient(to top, #000 4%, #0000 34%); mask-image: linear-gradient(to right, #000, #0000 24%, #0000 76%, #000), linear-gradient(to top, #000 4%, #0000 34%); }
     .about-pan { top: 72vh; top: 72svh; text-align: center; } .about-pan p { margin-left: auto; margin-right: auto; }
   }
   @media (max-width: 720px) and (orientation: portrait) { .about-pan { width: calc(100% - 2 * var(--gutter)); } .about-pan h2 { font-size: 46px; } .about-pan p { font-size: 18px; max-width: 24ch; } }
@@ -935,7 +938,7 @@ function pan(dt) {
   if (Math.abs(goal - q) < .002 && Math.abs(qv) < .004) { q = goal; qv = 0; }
   const rise = W <= 720 && H > W, a = ramp(q, .35, 1);     // phone, upright: the scene draws back to the top; otherwise it moves aside
   put(stageEl, 'transform', rise ? `scale(${(1 - .42 * q).toFixed(4)})` : `translate3d(${(W * .22 * q).toFixed(2)}px, 0, 0)`);
-  if (stageEl._pan !== (stageEl._pan = q.toFixed(3))) stageEl.style.setProperty('--pan', stageEl._pan);
+  if (stageEl._pan !== (stageEl._pan = q.toFixed(3))) { stageEl.style.setProperty('--pan', stageEl._pan); stageEl.style.setProperty('--s', rise ? (1 - .42 * q).toFixed(4) : '1'); }
   put(aboutEl, 'opacity', a.toFixed(3));
   put(aboutEl, 'transform', rise ? `translate3d(0, calc(-50% + ${((1 - a) * 30).toFixed(2)}px), 0)` : `translate3d(${((a - 1) * 36).toFixed(2)}px, -50%, 0)`);
 }
