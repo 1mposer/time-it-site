@@ -105,16 +105,9 @@
   /* The name carries the app's three temperature colours, in the order they run up the beam; a short rule closes three quarters of it. */
   #aboutTitle { position: relative; display: inline-block; padding-bottom: .2em; background: linear-gradient(90deg, #3d9bff 0%, var(--mid) 52%, var(--hot) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
   #aboutTitle::after { content: ""; position: absolute; left: .04em; bottom: 0; width: 75%; height: max(2px, .035em); border-radius: 2px; background: linear-gradient(90deg, #3d9bff 0%, var(--mid) 69%, var(--hot) 133%); }
-  /* Ways the three colours can move through the name (?flow=<name>, or the ?debug bar). Always left to right, always slow. */
-  #aboutTitle.flow-drift, #aboutTitle.flow-drift::after { background-image: linear-gradient(90deg, #3d9bff 0, var(--mid) 33.3%, var(--hot) 66.6%, #3d9bff 100%); background-size: 3.9em 100%; background-repeat: repeat-x; animation: flowDrift 16s linear infinite; }
+  /* The three colours travel through the name, left to right, slowly, and loop. */
+  #aboutTitle, #aboutTitle::after { background-image: linear-gradient(90deg, #3d9bff 0, var(--mid) 33.3%, var(--hot) 66.6%, #3d9bff 100%); background-size: 3.9em 100%; background-repeat: repeat-x; animation: flowDrift 16s linear infinite; }
   @keyframes flowDrift { to { background-position-x: 3.9em; } }
-  #aboutTitle.flow-tide, #aboutTitle.flow-tide::after { background-size: 5.2em 100%; animation: flowTide 9s ease-in-out infinite alternate; }
-  @keyframes flowTide { from { background-position-x: -2.3em; } to { background-position-x: 0; } }
-  #aboutTitle.flow-shine, #aboutTitle.flow-shine::after { background-image: linear-gradient(100deg, #fff0 40%, #ffffffc0 50%, #fff0 60%), linear-gradient(90deg, #3d9bff 0%, var(--mid) 52%, var(--hot) 100%); background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; animation: flowShine 7s var(--ease) infinite; }
-  @keyframes flowShine { 0% { background-position-x: 92%, 0; } 60%, 100% { background-position-x: 8%, 0; } }
-  #aboutTitle.flow-letters { background: none; }
-  #aboutTitle.flow-letters span { -webkit-text-fill-color: currentColor; color: #3d9bff; animation: flowLetters 9s linear infinite; animation-delay: calc(var(--i) * .5s - 9s); }
-  @keyframes flowLetters { 0%, 100% { color: #3d9bff; } 33.3% { color: var(--mid); } 66.6% { color: var(--hot); } }
   #about .lead { color: var(--ink); margin-bottom: .5em; }
   @media (max-width: 720px) and (orientation: portrait) { .about-pan { width: calc(100% - 2 * var(--gutter)); } .about-pan h2 { font-size: 46px; } .about-pan p { font-size: 18px; max-width: 24ch; } }
   /* What the app is: one statement on the page's centre line. */
@@ -145,7 +138,7 @@
     .hint { display: none; }
     .app.arrived .halo, .app.breathe img, .app.breathe .glow { animation: none; }
     .site-head { transform: none !important; }
-    #aboutTitle, #aboutTitle::after, #aboutTitle span { animation: none !important; }
+    #aboutTitle, #aboutTitle::after { animation: none !important; }
     .js .after > * { opacity: 1; transform: none; transition: none; }
   }
 </style>
@@ -920,12 +913,6 @@ const BREATH_MS = 1300;
 // motion it stays a plain section under the hero and comes in as it enters the window.
 const aboutEl = $('about'), stageEl = $('stage'), legendEl = $('legend');
 const panMode = !reduceMotion;
-const FLOW_NOTES = { drift: 'colours travel across the name and loop', tide: 'colours slide to the right, then ease back', shine: 'a soft light crosses the colours', letters: 'each letter changes colour in turn', still: 'no movement' };
-const titleEl = $('aboutTitle');
-let flow = FLOW_NOTES[params.get('flow')] ? params.get('flow') : 'drift';
-const setFlow = () => { titleEl.className = 'flow-' + flow; titleEl.setAttribute('aria-label', 'Time it');
-  if (flow === 'letters') titleEl.innerHTML = [...'Time it'].map((c, i) => `<span aria-hidden="true" style="--i:${i}">${c}</span>`).join(''); else titleEl.textContent = 'Time it'; };
-setFlow();
 const touchLike = matchMedia('(pointer: coarse)').matches;   // phones and tablets: the pan answers the direction of the swipe, wherever the page is
 const PAN_VH = touchLike ? 70 : 140;
 let panWant = 0, panAcc = 0, panY = window.scrollY;
@@ -986,7 +973,6 @@ if (debug && !reduceMotion) {
   el.innerHTML = `
     <label class="f"><span>How scrolling drives it</span><select id="dDriver">${opts(Object.keys(DRIVERS), DRIVER_NOTES, driver)}</select></label>
     <label class="f"><span>Camera move</span><select id="dCam">${opts(Object.keys(CAMS), CAM_NOTES, camMode)}</select></label>
-    <label class="f"><span>Colour movement in the name</span><select id="dFlow">${opts(Object.keys(FLOW_NOTES), FLOW_NOTES, flow)}</select></label>
     <label class="f"><span>Scroll needed to pass the hero</span><select id="dLen">${[4, 8, 12].map((n) => `<option value="${n}"${n === len ? ' selected' : ''}>${n} screen-heights</option>`).join('')}</select></label>
     <label class="f"><span>Keep page on hero until it finishes</span><span class="row"><input type="checkbox" id="dHold"${hold ? ' checked' : ''}> hold</span></label>
     <label class="f"><span>Start over</span><button type="button" id="dReplay">replay</button></label>
@@ -995,7 +981,6 @@ if (debug && !reduceMotion) {
   document.body.append(el);
   const pick = $('dDriver'), camPick = $('dCam'), lenPick = $('dLen'), holdBox = $('dHold'), replay = $('dReplay'), input = $('dScrub'), out = $('dOut'); let own = false;
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
-  $('dFlow').addEventListener('change', (e) => { flow = e.target.value; setFlow(); remember('flow', flow); });
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
   holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
   replay.addEventListener('click', () => { x = 0; v = 0; clearTimeout(breathTimer); seen.set(false); finishedOnce = breathing = false; appEl.classList.remove('breathe'); setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
