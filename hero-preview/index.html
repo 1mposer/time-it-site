@@ -100,8 +100,12 @@
   .stage::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28vw; background: linear-gradient(to left, #16191500, var(--ground)); opacity: var(--pan, 0); pointer-events: none; }
   /* After the pan: what the app is, set on the page's left-hand line (the same line as the GitHub mark). */
   .about-pan { position: absolute; left: var(--gutter); top: 50vh; top: 50svh; width: min(36vw, 540px); margin: 0; text-align: left; opacity: 0; will-change: transform, opacity; }
-  .about-pan h2 { margin: 0 0 .36em; font-weight: 300; font-size: clamp(40px, 4.8vw, 76px); line-height: 1; letter-spacing: -.035em; color: var(--ink); }
-  .about-pan p { max-width: 27ch; margin: 0; font-weight: 300; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.45; letter-spacing: -.008em; color: var(--ink-2); text-wrap: balance; }
+  .about-pan h2 { margin: 0 0 .42em; font-weight: 300; font-size: clamp(40px, 4.8vw, 76px); line-height: 1; letter-spacing: -.035em; color: var(--ink); }
+  .about-pan p { max-width: 24ch; margin: 0; font-weight: 300; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.45; letter-spacing: -.008em; color: var(--ink-2); text-wrap: balance; }
+  /* The name carries the app's three temperature colours, in the order they run up the beam; a short rule closes three quarters of it. */
+  #aboutTitle { position: relative; display: inline-block; padding-bottom: .2em; background: linear-gradient(90deg, #3d9bff 0%, var(--mid) 52%, var(--hot) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+  #aboutTitle::after { content: ""; position: absolute; left: .04em; bottom: 0; width: 75%; height: max(2px, .035em); border-radius: 2px; background: linear-gradient(90deg, #3d9bff 0%, var(--mid) 69%, var(--hot) 133%); }
+  #about .lead { color: var(--ink); margin-bottom: .5em; }
   @media (max-width: 720px) and (orientation: portrait) { .about-pan { width: calc(100% - 2 * var(--gutter)); } .about-pan h2 { font-size: 46px; } .about-pan p { font-size: 18px; max-width: 24ch; } }
   /* What the app is: one statement on the page's centre line. */
   .after { position: relative; display: grid; place-content: center; justify-items: center; gap: clamp(18px, 2.4vw, 30px); min-height: 100vh; min-height: 100svh; padding: 16vh max(clamp(24px, 8vw, 140px), env(safe-area-inset-right, 0px)) 16vh max(clamp(24px, 8vw, 140px), env(safe-area-inset-left, 0px)); background: var(--ground); border-top: 1px solid var(--track); text-align: center; }
@@ -167,7 +171,8 @@
 
 <section class="after" id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">Time it</h2>
-  <p>Time it is a free iPhone app that rates the next 7 days of weather for your own activities and shows your best hours.</p>
+  <p class="lead">A free iPhone app</p>
+  <p>Rate the 7 days of weather for your own activities.</p>
 </section>
 </main>
 
