@@ -407,7 +407,7 @@ const LABEL_FS = /* glsl */`
 // Ground dot field, after the studio's dot-wave effect: a grid of dots whose size rides a slow swell.
 // Dots sit on the map itself (projected on the GPU with the map's own matrix) and take a station's colour near it.
 const DOTS_VS = GLSL_PATH + /* glsl */`
-  attribute vec2 aInf;                                                      // nearest station id, its influence 0…1
+  attribute vec2 aInf;                                                      // nearest station id, distance to it in sigmas
   uniform mat4 uPix; uniform float uW0; uniform float uTime; uniform float uFade; uniform vec2 uSwell; uniform float uReach; uniform vec3 uAccent;
   varying vec4 vCol;
   void main() {
@@ -417,7 +417,8 @@ const DOTS_VS = GLSL_PATH + /* glsl */`
     float ph = dot(position.xy, uSwell);
     float swell = .5 + .32 * sin(ph - uTime * .42) + .18 * sin(ph * 2.3 + position.x * uSwell.y * 1.7 - uTime * .27);
     float linked = row(aInf.x, 1).w;
-    float w = aInf.y * mix(.4, 1., smoothstep(0., .6, linked));
+    float on = smoothstep(0., .7, linked), sg = mix(.9, 1.75, on);          // the tint around a station spreads wider once it links
+    float w = exp(-aInf.y * aInf.y / (2. * sg * sg)) * mix(.4, 1., on);
     float r = mix(.55, mix(.85, 1.75, swell), land) + w * 1.1;
     float edge = 1. - smoothstep(.55, 1., length(position.xy) / uReach);     // the field thins out away from the network
     float a = (mix(.035, mix(.09, .26, swell), land) * uFade + w * .34) * edge;
@@ -661,8 +662,9 @@ function buildDots() {
     for (const poly of land.geometry.coordinates) for (const ring of poly) { ring.forEach((c, i) => { const [x, y] = toM(c[0], c[1]); i ? m.lineTo(x, y) : m.moveTo(x, y); }); m.closePath(); }
     m.fill('evenodd'); mask = m.getImageData(0, 0, mw, mh).data;
   }
-  const sigma = sp * 2.1, reach = Math.ceil(sigma * 3 / sp), pos = new Float32Array(nx * ny * 3), inf = new Float32Array(nx * ny * 2);
+  const sigma = sp * 2.1, reach = Math.ceil(sigma * 1.75 * 3 / sp), pos = new Float32Array(nx * ny * 3), inf = new Float32Array(nx * ny * 2);
   const near = new Float32Array(nx * ny).fill(Infinity);
+  for (let k = 0; k < nx * ny; k++) inf[k * 2 + 1] = 99;     // distance to the nearest station, in sigmas
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
     const x = -halfW + (i + .5) * sp, y = -halfH + (j + .5) * sp;
     const isLand = mask ? mask[((Math.min(mh - 1, (y + halfH) / (halfH * 2) * mh | 0)) * mw + Math.min(mw - 1, (x + halfW) / (halfW * 2) * mw | 0)) * 4 + 3] > 127 : true;
@@ -674,7 +676,7 @@ function buildDots() {
     const ci = Math.floor((x0 + halfW) / sp), cj = Math.floor((y0 + halfH) / sp);
     for (let j = Math.max(0, cj - reach); j <= Math.min(ny - 1, cj + reach); j++) for (let i = Math.max(0, ci - reach); i <= Math.min(nx - 1, ci + reach); i++) {
       const k = j * nx + i, d = (pos[k * 3] - x0) ** 2 + (pos[k * 3 + 1] - y0) ** 2;
-      if (d < near[k]) { near[k] = d; inf[k * 2] = si; inf[k * 2 + 1] = Math.exp(-d / (2 * sigma * sigma)); }
+      if (d < near[k]) { near[k] = d; inf[k * 2] = si; inf[k * 2 + 1] = Math.sqrt(d) / sigma; }
     }
   });
   const g = new THREE.BufferGeometry();
@@ -822,11 +824,30 @@ const DRIVERS = {
   lerp: (t, dt) => { x += (t - x) * (1 - Math.exp(-dt * 5)); v = 0; },   // exponential ease (the "smooth scroll library" feel)
   // stages: scroll only chooses the chapter; each chapter then plays through on its own
   stages: (t, dt) => springTo(t <= .005 ? 0 : STOPS.find((s) => s >= t - .001) ?? 1, dt, 1.5),
-  // play (default): the first scroll starts the whole sequence, which runs on the clock; back at the top it rewinds
+  // play: the first scroll starts the whole sequence, which runs on the clock; back at the top it rewinds
   play: (t, dt) => { const goal = t > .02 ? 1 : 0, step = dt / 9; x = goal > x ? Math.min(goal, x + step) : Math.max(goal, x - step * 2.5); v = 0; },
 };
+// adaptive (default): reads how the person is scrolling.
+//   slow or resting scroll → "play": the sequence runs on its own clock, so the motion is seen as authored.
+//   fast scroll (a flick, a held wheel) → a very heavy spring: the sequence follows the scroll but refuses to race.
+let lastT = 0, speed = 0, calm = 0, fast = false;
+DRIVERS.adaptive = (t, dt) => {
+  if (dt > 0) { speed = lerp(speed, Math.abs(t - lastT) / dt, 1 - Math.exp(-dt * 12)); }
+  const dir = Math.sign(t - lastT); lastT = t;
+  const px = speed * scrollRange / Math.max(1, H);          // screens per second
+  if (px > 1.6) { fast = true; calm = 0; } else if (fast && (calm += dt) > .7) fast = false;
+  if (fast) {                                               // heavier than "heavy", and capped: a flick cannot race the sequence
+    const x0 = x; springTo(dir >= 0 ? Math.max(t, x) : Math.min(t, x), dt, 4);   // never runs backwards against the scroll
+    const cap = dt / 4.5; if (Math.abs(x - x0) > cap) { x = x0 + Math.sign(x - x0) * cap; v = Math.sign(v) * Math.min(Math.abs(v), 1 / 4.5); }
+  }
+  else {
+    const goal = t > .02 ? 1 : 0, rate = goal > x ? 1 / 9 : -2.5 / 9;
+    v = lerp(v, goal === x ? 0 : rate, 1 - Math.exp(-dt * 3));               // ease into the clock speed, keeping the handover smooth
+    x = clamp(x + v * dt); if ((rate > 0 && x >= goal) || (rate < 0 && x <= goal)) { x = goal; v = 0; }
+  }
+};
 const params = new URLSearchParams(location.search);
-let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'play';
+let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'adaptive';
 // Scroll length of the hero in screens (?len=4|8|12), and hold (?hold=1): the page cannot scroll past the hero until the sequence has finished.
 let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') === '1';
 const applyLen = () => { if (reduceMotion) return; hero.style.height = len * 100 + 'vh'; heroTop = hero.offsetTop; scrollRange = hero.offsetHeight - H; };
