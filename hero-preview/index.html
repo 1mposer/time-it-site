@@ -88,7 +88,7 @@
   .credit a { color: inherit; text-decoration: underline; text-decoration-color: var(--track); text-underline-offset: 3px; }
 
   .debug { position: fixed; z-index: 10; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--card); box-shadow: 0 4px 6px #0006, inset 0 1px 0 #ffffff0f; font: 11px/1 var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .debug input { width: min(40vw, 460px); accent-color: var(--accent); }
+  .debug input { width: min(32vw, 420px); accent-color: var(--accent); }
   .debug select { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--track); border-radius: 8px; padding: 5px 8px; color-scheme: dark; }
   .debug output { min-width: 15ch; }
 
@@ -690,11 +690,25 @@ const written = new Map();
 const put = (el, prop, val) => { const k = el.id + prop; if (written.get(k) !== val) { written.set(k, val); el.style[prop] = val; } };
 let warned = false;
 
+// Camera moves: each maps progress to tilt (k, 0 flat → 1 full pitch), a bearing in degrees and a zoom offset.
+// Pick one with ?cam=<name>, or from the ?debug bar.
+const CAMS = {
+  glide: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k, -.3 * k]; },            // default: slow in, slow out, over the first 60 %
+  long: (p) => { const k = ramp(p, 0, .9); return [k, CFG.bearing * k, -.3 * k]; },             // one unbroken move that lasts almost the whole sequence
+  late: (p) => { const k = ramp(p, .14, .62); return [k, CFG.bearing * k, -.3 * k]; },          // holds the flat map first, then eases over
+  orbit: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k - 12 * ramp(p, .08, 1), -.3 * k]; },   // tilt, plus a slow turn that never stops
+  push: (p) => { const k = ramp(p, 0, .6); return [k, CFG.bearing * k, -.3 * k + .4 * ramp(p, .3, 1)]; },    // tilt, then a slow push in toward the network
+  quick: (p) => { const k = seg(p, 0, .4); return [k, CFG.bearing * k, -.3 * k]; },             // the previous move: fast start, early finish
+  fixed: () => [1, CFG.bearing, -.3],                                                           // no move at all: tilted from the start
+};
+let camMode = CAMS[new URLSearchParams(location.search).get('cam')] ? new URLSearchParams(location.search).get('cam') : 'glide';
+let camK = 0;
 function setCamera(p) {
-  const k = seg(p, 0, .4);                                 // the camera answers the very first scroll tick
-  if (k === lastK) return;
-  lastK = k; camDirty = true;
-  map.jumpTo({ center: base.center, zoom: base.zoom - .3 * k, pitch: pitchMax * k, bearing: CFG.bearing * k,
+  const [k, bearing, dz] = CAMS[camMode](p), sig = k * 1e6 + bearing * 1e3 + dz;
+  camK = k;
+  if (sig === lastK) return;
+  lastK = sig; camDirty = true;
+  map.jumpTo({ center: base.center, zoom: base.zoom + dz, pitch: pitchMax * k, bearing,
     padding: { top: H * .52 * k, bottom: 0, left: 0, right: 0 } });
   map.redraw();                                             // paint the map in this same frame so the overlay never lags it
 }
@@ -761,7 +775,7 @@ function frame(p, time) {
   shared.uTime.value = time;
   groundU.uSquash.value = Math.max(.3, Math.cos(pitch));
   veilU.uDim.value = .5 * ramp(p, .3, .78);                    // the ground steps back so the lines carry the frame
-  veilU.uSky.value = seg(p, 0, .4);                         // the sky closes in step with the tilt, so the map's far edge never shows
+  veilU.uSky.value = Math.min(1, camK * 1.6);                // the sky closes ahead of the tilt, so the map's far edge never shows
 
   const sa = seg(p, .5, .66);
   sat.visible = sa > .001;
@@ -798,18 +812,18 @@ const springTo = (target, dt, dur) => {                     // critically damped
 };
 const STOPS = [0, .2, .45, .75, 1];
 const DRIVERS = {
-  spring: (t, dt) => springTo(t, dt, CFG.spring),           // default: a 0.6 s glide behind the scroll
+  spring: (t, dt) => springTo(t, dt, CFG.spring),           // a 0.6 s glide behind the scroll
   direct: (t) => { x = t; v = 0; },                         // 1:1 with the scrollbar, no smoothing at all
   snappy: (t, dt) => springTo(t, dt, .25),                  // tight spring: barely behind the finger
   heavy: (t, dt) => springTo(t, dt, 1.3),                   // slow, weighty spring: long cinematic settle
   lerp: (t, dt) => { x += (t - x) * (1 - Math.exp(-dt * 5)); v = 0; },   // exponential ease (the "smooth scroll library" feel)
   // stages: scroll only chooses the chapter; each chapter then plays through on its own
   stages: (t, dt) => springTo(t <= .005 ? 0 : STOPS.find((s) => s >= t - .001) ?? 1, dt, 1.5),
-  // play: the first scroll starts the whole sequence, which runs on the clock; back at the top it rewinds
+  // play (default): the first scroll starts the whole sequence, which runs on the clock; back at the top it rewinds
   play: (t, dt) => { const goal = t > .02 ? 1 : 0, step = dt / 9; x = goal > x ? Math.min(goal, x + step) : Math.max(goal, x - step * 2.5); v = 0; },
 };
 const params = new URLSearchParams(location.search);
-let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'spring';
+let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'play';
 
 function tick(now) {
   raf = 0;
@@ -828,9 +842,10 @@ const still = () => { camDirty = true; frame(forced ?? 1, 0); };   // reduced mo
 let debugUI = null;
 if (debug && !reduceMotion) {
   const el = document.createElement('div'); el.className = 'debug';
-  el.innerHTML = `<select aria-label="Scroll driver">${Object.keys(DRIVERS).map((k) => `<option${k === driver ? ' selected' : ''}>${k}</option>`).join('')}</select><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Scroll progress"><output></output>`;
+  el.innerHTML = `<select aria-label="Scroll driver">${Object.keys(DRIVERS).map((k) => `<option${k === driver ? ' selected' : ''}>${k}</option>`).join('')}</select><select aria-label="Camera move">${Object.keys(CAMS).map((k) => `<option${k === camMode ? ' selected' : ''}>${k}</option>`).join('')}</select><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Scroll progress"><output></output>`;
   document.body.append(el);
-  const pick = el.firstChild, input = pick.nextSibling, out = el.lastChild; let own = false;
+  const pick = el.firstChild, camPick = pick.nextSibling, input = camPick.nextSibling, out = el.lastChild; let own = false;
+  camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
   input.addEventListener('change', () => { own = false; });
