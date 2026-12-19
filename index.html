@@ -247,6 +247,37 @@
   }
   @media (max-width: 389px) { .score-stage, .activity-cards { zoom: .92; } }
 
+  /* Room under the last section, so the activity cards can also rest in the centre of the window. The script sets the size. */
+  footer.credit { padding-top: calc(22px + var(--end-space, 0px)); }
+
+  /* Arrival: each section comes in when it enters the window. In the score section the order tells the story:
+     the score first, then the readings that feed it, then the seven days. */
+  .js .reveal > h2, .js .reveal > p, .js .reveal .activity-cards, .js .reveal .score-centre { transition: opacity 900ms var(--ease), transform 900ms var(--ease); }
+  .js .reveal:not(.in) > h2, .js .reveal:not(.in) > p, .js .reveal:not(.in) .activity-cards, .js .reveal:not(.in) .score-centre { opacity: 0; transform: translateY(18px); }
+  .js .reveal > p { transition-delay: 120ms; } .js .reveal .activity-cards, .js .reveal .score-centre { transition-delay: 280ms; }
+  .js .hours .hours-copy, .js .hours .phone { transition: opacity 900ms var(--ease), transform 900ms var(--ease); }
+  .js .hours .phone { transition-delay: 240ms; }
+  .js .hours:not(.in) .hours-copy { opacity: 0; transform: translateY(18px); }
+  .js .hours:not(.in) .phone { opacity: 0; transform: translateY(32px); }
+  .score { --readings-delay: 1500ms; }
+  .js .score .ring-arc { transition: stroke-dashoffset 1400ms cubic-bezier(.3, 0, .2, 1) 500ms; }
+  .js .score:not(.in) .ring-arc { stroke-dashoffset: var(--ring-length); }
+  .js .score .metric-card { transition: opacity 700ms var(--ease) var(--readings-delay), transform 700ms var(--ease) var(--readings-delay); }
+  .js .score .metric-wind, .js .score .metric-uv { transition-delay: calc(var(--readings-delay) + 140ms); }
+  .js .score:not(.in) .metric-card { opacity: 0; transform: translateY(14px); }
+  .js .score .line-base path { transition: stroke-dashoffset 900ms var(--ease) calc(var(--readings-delay) + 200ms); }
+  .js .score:not(.in) .line-base path { stroke-dashoffset: 1; }
+  .js .score .line-flow { transition: opacity 700ms var(--ease) calc(var(--readings-delay) + 1000ms); }
+  .js .score:not(.in) .line-flow { opacity: 0; }
+  .js .score .week-dots-standalone .day-dot { transition: background-color 500ms var(--ease); transition-delay: calc(2300ms + var(--day-index, 0) * 110ms); }
+  .js .score:not(.in) .week-dots-standalone .day-dot { background-color: var(--card-track); }
+  .week-dots-standalone .day:nth-child(2) { --day-index: 1; } .week-dots-standalone .day:nth-child(3) { --day-index: 2; } .week-dots-standalone .day:nth-child(4) { --day-index: 3; }
+  .week-dots-standalone .day:nth-child(5) { --day-index: 4; } .week-dots-standalone .day:nth-child(6) { --day-index: 5; } .week-dots-standalone .day:nth-child(7) { --day-index: 6; }
+  @media (prefers-reduced-motion: reduce) { .js .reveal *, .js .reveal .ring-arc, .activity-card { transition: none !important; } .line-flow path { animation: none; stroke-dasharray: none; stroke-opacity: .55; } }
+  @media (max-width: 720px) { .store-button { margin-top: 1.2em; } }
+
+  .credit { padding-top: calc(22px + var(--end-space, 0px)); }
+
   /* Arrival: each section comes in when it enters the window. In the score section the order tells the story:
      the score first, then the readings that feed it, then the seven days. */
   .js .reveal > h2, .js .reveal > p, .js .reveal .activity-cards, .js .reveal .score-centre { transition: opacity 900ms var(--ease), transform 900ms var(--ease); }
@@ -1194,13 +1225,15 @@ let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'adaptive';
 let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') !== '0';
 const applyLen = () => { if (reduceMotion) return; heroVh = len * 100; hero.style.height = heroVh + panVh + 'vh'; measureScroll(); };
 applyLen();
-// The hold happens once per device: when the sequence has played through, a note is kept in this browser's own
-// storage and later visits are never held again. ?fresh forgets the note (so does "replay" in the debug bar).
-const SEEN_KEY = 'timeit.hero.seen';
-const seen = { get: () => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } },
-  set: (on) => { try { on ? localStorage.setItem(SEEN_KEY, '1') : localStorage.removeItem(SEEN_KEY); } catch { /* storage blocked: hold once per load */ } } };
-if (params.has('fresh')) seen.set(false);
-let finishedOnce = seen.get();
+// The hold happens on every visit: each time the page loads, it ends at the hero until the sequence has played
+// through. A visitor can never scroll past an unfinished sequence. ("replay" in the debug bar starts it again.)
+let finishedOnce = false;
+// The page opens later than the sequence ends: first the scene moves aside and the "Time it" title lands and rests.
+// Only then do the sections under the hero exist. Until then the page ends at the hero, so the title cannot be scrolled past.
+let pageReleased = false;
+// From this point of the sequence the satellite fires at the app icon. From here on the sequence plays at its
+// authored pace (the whole sequence takes 9 s), and a fast scroll cannot hurry it. Before this point a fast scroll may speed it up.
+const FIRE_START = .75, AUTHORED_RATE = 1 / 9;
 // What the app is. The text moves into the pinned hero: once the sequence has
 // finished, scrolling on moves the scene to the right and the text arrives on the left-hand line. With reduced
 // motion it stays a plain section under the hero and comes in as it enters the window.
@@ -1214,7 +1247,7 @@ const CUE_DELAY_SECONDS = .9;                               // the scroll signal
 const CUE_HIDE_SCROLL_PIXELS = 12;                          // and goes away as soon as the visitor scrolls this far
 let panRestSeconds = 0, cueWaitSeconds = 0, cueShownAtScrollY = null;
 const cueEl = $('scrollCue');
-cueEl.addEventListener('click', () => { const nextSection = hero.nextElementSibling; if (nextSection) nextSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+cueEl.addEventListener('click', () => { const nextSection = hero.nextElementSibling; if (nextSection) nextSection.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 if (panMode) { aboutEl.className = 'about-pan'; pin.appendChild(aboutEl); }
 else if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { aboutEl.classList.add('in'); io.disconnect(); } }, { threshold: .35 }); io.observe(aboutEl); }
 else aboutEl.classList.add('in');
@@ -1236,7 +1269,10 @@ function pan(dt) {
   const textHasLanded = goal === 1 && q > .98;
   cueWaitSeconds = textHasLanded ? cueWaitSeconds + dt : 0;
   if (!textHasLanded) cueShownAtScrollY = null;
-  else if (cueShownAtScrollY === null && cueWaitSeconds >= CUE_DELAY_SECONDS) cueShownAtScrollY = window.scrollY;
+  else if (cueShownAtScrollY === null && cueWaitSeconds >= CUE_DELAY_SECONDS) {
+    if (!pageReleased) { pageReleased = true; setLock(); }   // the title has landed and rested: the page opens, at the moment the scroll signal comes in
+    cueShownAtScrollY = window.scrollY;
+  }
   const cueIsOn = cueShownAtScrollY !== null && Math.abs(window.scrollY - cueShownAtScrollY) < CUE_HIDE_SCROLL_PIXELS;
   if (cueEl._on !== cueIsOn) { cueEl._on = cueIsOn; cueEl.classList.toggle('on', cueIsOn); }
   const pictureIsLeaving = window.scrollY > heroTop + scrollRange + panRange + 2;
@@ -1246,7 +1282,8 @@ function pan(dt) {
 let headerOn = null;
 const setHeader = (on) => { if (on !== headerOn) { headerOn = on; document.documentElement.classList.toggle('header-on', on); } };
 if (params.get('header') === 'right') document.getElementById('siteHead').classList.add('right');
-const setLock = () => { document.documentElement.classList.toggle('locked', hold && !finishedOnce && !reduceMotion);
+const setLock = () => { document.documentElement.classList.toggle('locked', hold && !pageReleased && !reduceMotion);
+  document.documentElement.classList.toggle('page-open', pageReleased && !reduceMotion);   // from now on the view moves one rest position for each scroll gesture
   const vh = panMode && finishedOnce ? PAN_VH : 0; if (vh !== panVh) { panVh = vh; applyLen(); } };   // the pan's stretch of scroll exists only once the sequence has played
 setLock();
 
@@ -1256,8 +1293,15 @@ function tick(now) {
   if (dt > 0) fps = lerp(fps || 1 / dt, 1 / dt, .08);
   const target = forced ?? scrollTarget();
   if (forced != null) { x = forced; v = 0; }
-  else DRIVERS[driver](target, dt);
-  if (!finishedOnce && x >= .985) { finishedOnce = true; seen.set(true); setLock(); }   // the tagline has landed: the page opens up at once, as the header marks fade in
+  else {
+    const progressBefore = x;
+    DRIVERS[driver](target, dt);
+    const isRewinding = x < progressBefore;
+    if (driver === 'adaptive' && !isRewinding && x < 1 && Math.max(x, progressBefore) >= FIRE_START) {
+      x = Math.min(1, Math.max(progressBefore, FIRE_START) + dt * AUTHORED_RATE); v = AUTHORED_RATE;
+    }
+  }
+  if (!finishedOnce && x >= .985) { finishedOnce = true; setLock(); }   // the tagline has landed: the pinned stretch for the title now exists, but the page stays closed
   setHeader(x >= .985);
   pan(dt);
   frame(clamp(x), now / 1000);
@@ -1286,7 +1330,7 @@ if (debug && !reduceMotion) {
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
   holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
-  replay.addEventListener('click', () => { x = 0; v = 0; seen.set(false); finishedOnce = false; setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
+  replay.addEventListener('click', () => { x = 0; v = 0; finishedOnce = false; pageReleased = false; setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
@@ -1341,7 +1385,129 @@ window.__timeit = { set(p) { forced = p == null ? null : clamp(+p); if (reduceMo
       requestAnimationFrame(drawCountFrame);
     }
 
-    // 3. Arrival: a section gets the class "in" the first time a third of it is in the window.
+    // 3. Room under the last section. The activity cards can rest in the centre of the window only if the page is long
+    //    enough below them. This adds the missing length above the footer text, and measures again when the window changes.
+    var lastSection = document.getElementById('activities');
+    var footerElement = document.querySelector('.credit');
+    function updateEndSpace() {
+      footerElement.style.setProperty('--end-space', '0px');
+      var footerHeight = footerElement.offsetHeight;
+      if (footerHeight === 0) return;                      // the footer is not shown yet: the page is still held at the hero
+      var spaceNeededBelowLastSection = (window.innerHeight - lastSection.offsetHeight) / 2;
+      var missingSpace = Math.max(0, Math.round(spaceNeededBelowLastSection - footerHeight));
+      footerElement.style.setProperty('--end-space', missingSpace + 'px');
+    }
+    window.addEventListener('resize', updateEndSpace);
+    new MutationObserver(updateEndSpace).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    updateEndSpace();
+
+    // 4. Guided scroll, for mouse and trackpad screens. After the page has opened, the view rests on one thing at a time:
+    //    the finished hero with the title, then each section in the centre of the window. One scroll gesture moves the
+    //    view one rest position, at a set pace. More scrolling during the move, and the tail of a trackpad swipe, do
+    //    nothing, so a hard scroll cannot run through the page. Inside the hero the scroll stays free, but it stops at the title.
+    //    The guide ends when the view has reached the last section. From then on the whole page scrolls freely.
+    var rootElement = document.documentElement;
+    var heroSection = document.getElementById('hero');
+    var guidedSections = [scoreSection, document.getElementById('hours'), lastSection];
+    var guidedScreen = window.matchMedia('(pointer: fine) and (min-width: 1000px)');
+    var moveIsRunning = false, moveEndTime = 0, lastWheelTime = 0, lastWheelSize = 0, settleTimer = 0;
+    var guideHasEnded = false;                               // true once the view has rested on the last section
+
+    function guideIsActive() { return !guideHasEnded && guidedScreen.matches && !reduceMotion && rootElement.classList.contains('page-open'); }
+    function endGuideIfViewIsOnLastSection() {
+      var positions = restPositions();
+      if (Math.abs(window.scrollY - positions[positions.length - 1]) <= 1) guideHasEnded = true;
+    }
+    function restPositions() {
+      var lowestScrollPosition = rootElement.scrollHeight - window.innerHeight;
+      var titleRestPosition = heroSection.offsetTop + heroSection.offsetHeight - window.innerHeight;
+      var sectionRestPositions = guidedSections.map(function (section) {
+        var sectionCentredPosition = Math.round(section.offsetTop + section.offsetHeight / 2 - window.innerHeight / 2);
+        return Math.min(lowestScrollPosition, sectionCentredPosition);
+      });
+      return [titleRestPosition].concat(sectionRestPositions);
+    }
+    function nearestRestIndex(positions) {
+      var nearestIndex = 0;
+      positions.forEach(function (position, index) {
+        if (Math.abs(position - window.scrollY) < Math.abs(positions[nearestIndex] - window.scrollY)) nearestIndex = index;
+      });
+      return nearestIndex;
+    }
+    function moveViewTo(targetPosition) {
+      var startPosition = window.scrollY, distance = targetPosition - startPosition, startTime = null;
+      if (Math.abs(distance) < 1) return;
+      var moveDurationMilliseconds = Math.max(750, Math.min(1150, 550 + Math.abs(distance) * .5));
+      moveIsRunning = true;
+      function drawMoveFrame(now) {
+        if (startTime === null) startTime = now;
+        var progress = Math.min(1, (now - startTime) / moveDurationMilliseconds);
+        var easedProgress = progress < .5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;   // slow start, slow stop
+        window.scrollTo(0, startPosition + distance * easedProgress);
+        if (progress < 1) { requestAnimationFrame(drawMoveFrame); return; }
+        moveIsRunning = false; moveEndTime = performance.now();
+        endGuideIfViewIsOnLastSection();
+      }
+      requestAnimationFrame(drawMoveFrame);
+    }
+    // direction: +1 moves to the next rest position, -1 to the one before. It returns false when there is none.
+    function stepView(direction) {
+      var positions = restPositions(), targetIndex = nearestRestIndex(positions) + direction;
+      if (targetIndex < 0 || targetIndex >= positions.length) return false;
+      moveViewTo(positions[targetIndex]);
+      return true;
+    }
+
+    window.addEventListener('wheel', function (event) {
+      if (!guideIsActive() || event.ctrlKey) return;
+      var now = performance.now();
+      var pixelsPerUnit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? window.innerHeight : 1;   // some mice report lines or pages, not pixels
+      var wheelPixels = event.deltaY * pixelsPerUnit, wheelSize = Math.abs(wheelPixels);
+      // A new gesture starts after a short silence, or when the scroll gets stronger again after a move has ended.
+      // The weakening tail of a trackpad swipe is not a new gesture.
+      var isNewGesture = now - lastWheelTime > 120 || (now - moveEndTime > 450 && wheelSize > 20 && wheelSize > lastWheelSize + 4);
+      lastWheelTime = now; lastWheelSize = wheelSize;
+      if (moveIsRunning) { event.preventDefault(); return; }
+      var titleRestPosition = restPositions()[0];
+      if (window.scrollY < titleRestPosition - 1) {          // inside the hero: the scroll is free, but it stops at the title
+        if (wheelPixels > 0 && window.scrollY + wheelPixels >= titleRestPosition) { event.preventDefault(); window.scrollTo(0, titleRestPosition); moveEndTime = now; }
+        return;
+      }
+      var isAtTitleRest = Math.abs(window.scrollY - titleRestPosition) <= 1;
+      if (isAtTitleRest && wheelPixels < 0 && isNewGesture) return;   // a new scroll up from the title goes back into the hero, freely
+      event.preventDefault();
+      if (!isNewGesture || now - moveEndTime < 250 || wheelPixels === 0) return;
+      stepView(wheelPixels > 0 ? 1 : -1);
+    }, { passive: false });
+
+    window.addEventListener('keydown', function (event) {
+      if (!guideIsActive() || event.altKey || event.ctrlKey || event.metaKey) return;
+      var titleRestPosition = restPositions()[0];
+      if (window.scrollY < titleRestPosition - 1) return;
+      var isDownKey = event.key === 'ArrowDown' || event.key === 'PageDown' || (event.key === ' ' && !event.shiftKey);
+      var isUpKey = event.key === 'ArrowUp' || event.key === 'PageUp' || (event.key === ' ' && event.shiftKey);
+      if (!isDownKey && !isUpKey) return;
+      var isAtTitleRest = Math.abs(window.scrollY - titleRestPosition) <= 1;
+      if (isUpKey && isAtTitleRest) return;                  // up from the title goes back into the hero
+      event.preventDefault();
+      if (!moveIsRunning) stepView(isDownKey ? 1 : -1);
+    });
+
+    // Any other scroll that stops between two rest positions settles on the nearest one.
+    window.addEventListener('scroll', function () {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(function () {
+        if (!guideIsActive() || moveIsRunning) return;
+        endGuideIfViewIsOnLastSection();
+        if (guideHasEnded) return;
+        var positions = restPositions();
+        if (window.scrollY <= positions[0] + 1) return;
+        var nearestPosition = positions[nearestRestIndex(positions)];
+        if (Math.abs(nearestPosition - window.scrollY) > 2) moveViewTo(nearestPosition);
+      }, 160);
+    }, { passive: true });
+
+    // 5. Arrival: a section gets the class "in" the first time a third of it is in the window.
     var revealSections = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
     function markSectionAsArrived(section) {
       if (section.classList.contains('in')) return;
