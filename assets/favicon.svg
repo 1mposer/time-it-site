@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 152 724 724">
+  <defs>
+    <linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e49b23"/><stop offset="1" stop-color="#f3ca5d"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1774ff"/><stop offset="1" stop-color="#68d7fc"/></linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ee6a4d"/><stop offset="1" stop-color="#fa9c86"/></linearGradient>
+  </defs>
+  <circle cx="512" cy="410" r="222" fill="url(#m)" opacity=".85"/>
+  <circle cx="384" cy="618" r="222" fill="url(#c)" opacity=".85"/>
+  <circle cx="640" cy="618" r="222" fill="url(#h)" opacity=".85"/>
+</svg>
