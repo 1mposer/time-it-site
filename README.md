@@ -6,6 +6,23 @@ The public website of the Time it iPhone app, served with GitHub Pages.
 - `privacy.html` and `support.html` are the privacy policy and support pages. The App Store listing links to them, so their addresses must not change. They use `style.css`.
 - `hero-preview/` and `hero-preview-save-1/` are older previews of the hero.
 
+## How the home page behaves
+
+These are decisions from 19 December 2026. Change them in `index.html`.
+
+- **The hold.** On every visit the page ends at the hero until the animation has played and the "Time it" title has landed and rested. Nothing is remembered between visits.
+- **The pace.** The whole animation takes 9 seconds. A fast scroll can speed up the first part to twice that pace. From the moment the satellite fires at the app icon (75% of the sequence), the pace is fixed.
+- **The scroll signal.** A down chevron comes in when the title has rested. The page opens at the same moment.
+- **The guided scroll.** On mouse and trackpad screens that are 1000 pixels wide or more, one scroll gesture moves the view one rest position: title, score section, hours section, activity cards. When the view reaches the activity cards the guide ends, and the page scrolls freely until the next reload.
+- **Phones and tablets.** They have the hold, then a plain scroll.
+- **Motion turned off on the device.** No hold, no guided scroll, and all parts show at once.
+
+## Where the app parts on the home page come from
+
+- The activity cards, score ring, week dots and weather readings are drawn in HTML, CSS and SVG inside `index.html`. Their measures come from the section "Website assets" on the page "website layout" of the Figma file "Time it - New (build 14 - 1.0.1)".
+- The icons and the phone screen are 2x PNG exports of the same Figma section, in `assets/app/`. The exports are also kept in `~/Desktop/Toolcraft Tools/Exports/time-it-site/` on the Mac.
+- The App Store links go to `https://apps.apple.com/app/time-it-activity-weather/id6803156468`.
+
 ## Domain
 
 The site is served at https://timeit.ae. The old address, `1mposer.github.io/time-it-site`, redirects to it.
