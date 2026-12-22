@@ -7,12 +7,14 @@ The public website of the Time it iPhone app, served with GitHub Pages.
 
 ## How the home page behaves
 
-These are decisions from 19 December 2026. Change them in `index.html`.
+These are decisions from 19 and 22 December 2026. Change them in `index.html`.
 
-- **The hold.** On every visit the page ends at the hero until the animation has played and the "Time it" title has landed and rested. Nothing is remembered between visits.
-- **The pace.** The whole animation takes 9 seconds. A fast scroll can speed up the first part to twice that pace. From the moment the satellite fires at the app icon (75% of the sequence), the pace is fixed.
-- **The scroll signal.** A down chevron comes in when the title has rested. The page opens at the same moment.
-- **The guided scroll.** On mouse and trackpad screens that are 1000 pixels wide or more, one scroll gesture moves the view one rest position: title, score section, hours section, activity cards. When the view reaches the activity cards the guide ends, and the page scrolls freely until the next reload.
+- **The start.** The animation starts by itself as soon as the hero has drawn its first frame. No scroll is needed.
+- **The hold.** On every visit the page ends at the hero until the animation has played and the tagline has landed. The page opens at that moment. Nothing is remembered between visits. During the hold the sections under the hero are already in the page, but cut off under the hero, so there is nothing to scroll into.
+- **The pace.** The whole animation takes 5 seconds (`SEQUENCE_SECONDS`). A fast scroll can speed up the first part to twice that pace. From the moment the satellite fires at the app icon (75% of the sequence), the pace is fixed.
+- **The title.** After the tagline lands, the picture rests for a moment, the scene moves aside and the "Time it" title comes in. A down chevron comes in when the title has rested. The page is already open while this happens.
+- **The scroll height.** The hero is about two screens tall from the start, so the title's rest position is less than one screen below the top. Once the animation has played it stays played: scrolling back to the top does not replay it.
+- **The guided scroll.** On mouse and trackpad screens that are 1000 pixels wide or more, one scroll gesture moves the view one rest position: title (anywhere in the hero), score section, hours section, activity cards. When the view reaches the activity cards the guide ends, and the page scrolls freely until the next reload.
 - **Phones and tablets.** They have the hold, then a plain scroll.
 - **Motion turned off on the device.** No hold, no guided scroll, and all parts show at once.
 

@@ -22,8 +22,10 @@
 <script>
   // The finished still (icon + headline) is the page's default. Scripting opts in to the animation and hands
   // back to the still if anything fails to load: a CDN, WebGL, the data.
+  // The hold starts here, with the first paint, so the page ends at the hero before the scene has loaded too.
   (function () {
     var d = document.documentElement; d.classList.add('js');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('locked');
     function fail() { if (!window.__timeitReady) { d.classList.remove('js'); d.classList.add('failed'); } }
     addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
     setTimeout(fail, 12000);
@@ -54,12 +56,20 @@
   html::-webkit-scrollbar { display: none; }
   html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
   #hero { position: relative; height: 100vh; height: 100svh; }
-  .js #hero { height: 800vh; }   /* twice the scroll per step of the sequence, so the play has room to be watched */
+  /* The sequence plays by itself, so the hero is short: half a screen of scroll that a fast scroll can use to speed up
+     the start, then the stretch where the finished picture rests and the title comes in (40vh, 30vh on touch screens).
+     The script sets the same length from ?len= and PAN_VH. */
+  :root { --hero-h: 190vh; }
+  @media (pointer: coarse) { :root { --hero-h: 180vh; } }
+  .js #hero { height: var(--hero-h); }
   /* Pinned at the large viewport so no strip shows under it when a phone's URL bar collapses; --ui-b keeps the
      bottom furniture inside the small viewport and clear of the home indicator. */
   .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ground) var(--backdrop) 0 0 / 256px 100% repeat-x; contain: strict; --ui-b: calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
   @supports (height: 100lvh) { .js .pin { height: 100lvh; --ui-b: calc(100lvh - 100svh + clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px)); } }
-  .js.locked main > :not(#hero), .js.locked .credit { display: none; }   /* hold: the page ends at the hero until the sequence has played once */
+  /* Hold: the page ends at the hero until the sequence has played once. The sections stay laid out under the hero,
+     with their text in the page, but main is cut to the hero's height, so there is nothing to scroll into and no snap-back. */
+  .js.locked main { height: var(--hero-h); overflow: clip; }
+  .js.locked .credit { display: none; }
   .failed #map, .failed #fx, .failed .legend, .failed .hint { display: none; }
   #map, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   #map { pointer-events: none; }
@@ -1187,6 +1197,7 @@ const springTo = (target, dt, dur) => {                     // critically damped
   if (Math.abs(x - target) < 1e-5 && Math.abs(v) < 1e-5) { x = target; v = 0; }
 };
 const STOPS = [0, .2, .45, .75, 1];
+const SEQUENCE_SECONDS = 5;                                 // the whole sequence at its authored pace
 const DRIVERS = {
   spring: (t, dt) => springTo(t, dt, CFG.spring),           // a 0.6 s glide behind the scroll
   direct: (t) => { x = t; v = 0; },                         // 1:1 with the scrollbar, no smoothing at all
@@ -1196,11 +1207,10 @@ const DRIVERS = {
   // stages: scroll only chooses the chapter; each chapter then plays through on its own
   stages: (t, dt) => springTo(t <= .005 ? 0 : STOPS.find((s) => s >= t - .001) ?? 1, dt, 1.5),
   // play: the first scroll starts the whole sequence, which runs on the clock; back at the top it rewinds
-  play: (t, dt) => { const goal = t > .02 ? 1 : 0, step = dt / 9; x = goal > x ? Math.min(goal, x + step) : Math.max(goal, x - step * 2.5); v = 0; },
+  play: (t, dt) => { const goal = t > .02 ? 1 : 0, step = dt / SEQUENCE_SECONDS; x = goal > x ? Math.min(goal, x + step) : Math.max(goal, x - step * 2.5); v = 0; },
 };
-// adaptive (default): reads how the person is scrolling.
-//   slow or resting scroll → "play": the sequence runs on its own clock, so the motion is seen as authored.
-//   fast scroll (a flick, a held wheel) → a very heavy spring: the sequence follows the scroll but refuses to race.
+// adaptive (default): the sequence starts by itself with the first frame and runs on its own clock, so the motion is seen as authored.
+//   fast scroll (a flick, a held wheel) → a very heavy spring: the sequence follows the scroll but at most at twice its pace.
 let lastT = 0, speed = 0, calm = 0, fast = false;
 DRIVERS.adaptive = (t, dt) => {
   if (dt > 0) { speed = lerp(speed, Math.abs(t - lastT) / dt, 1 - Math.exp(-dt * 12)); }
@@ -1209,30 +1219,29 @@ DRIVERS.adaptive = (t, dt) => {
   if (px > 1.6) { fast = true; calm = 0; } else if (fast && (calm += dt) > .7) fast = false;
   if (fast) {                                               // heavier than "heavy", and capped: a flick cannot race the sequence
     const x0 = x; springTo(dir >= 0 ? Math.max(t, x) : Math.min(t, x), dt, 4);   // never runs backwards against the scroll
-    const cap = dt / 4.5; if (Math.abs(x - x0) > cap) { x = x0 + Math.sign(x - x0) * cap; v = Math.sign(v) * Math.min(Math.abs(v), 1 / 4.5); }
+    const fastest = 2 / SEQUENCE_SECONDS, cap = dt * fastest;
+    if (Math.abs(x - x0) > cap) { x = x0 + Math.sign(x - x0) * cap; v = Math.sign(v) * Math.min(Math.abs(v), fastest); }
   }
   else {
-    const goal = t > .02 ? 1 : 0, rate = goal > x ? 1 / 9 : -2.5 / 9;
-    v = lerp(v, goal === x ? 0 : rate, 1 - Math.exp(-dt * 3));               // ease into the clock speed, keeping the handover smooth
-    x = clamp(x + v * dt); if ((rate > 0 && x >= goal) || (rate < 0 && x <= goal)) { x = goal; v = 0; }
+    v = lerp(v, x < 1 ? 1 / SEQUENCE_SECONDS : 0, 1 - Math.exp(-dt * 3));     // ease into the clock speed, keeping the handover smooth
+    x = clamp(x + v * dt); if (x >= 1) { x = 1; v = 0; }
   }
 };
 const params = new URLSearchParams(location.search);
 let driver = DRIVERS[params.get('driver')] ? params.get('driver') : 'adaptive';
-// Scroll length of the hero in screens (?len=4|8|12). Hold (on by default, ?hold=0 turns it off): until the sequence has
-// finished once, the page simply ends at the hero. Nothing below exists yet, so there is nothing to scroll into and no snap-back.
-let len = [4, 8, 12].includes(+params.get('len')) ? +params.get('len') : 8, hold = params.get('hold') !== '0';
-const applyLen = () => { if (reduceMotion) return; heroVh = len * 100; hero.style.height = heroVh + panVh + 'vh'; measureScroll(); };
-applyLen();
+// Scroll length of the sequence in screens, counting the first (?len=1.5|4|8|12; the scene's other drivers need the longer ones).
+// After it comes the title's stretch, PAN_VH. Both exist from the start, so the hero never changes length during a visit.
+// Hold (on by default, ?hold=0 turns it off): until the sequence has finished once, the page ends at the hero (see "locked" in the styles).
+const LENS = [1.5, 4, 8, 12];
+let len = LENS.includes(+params.get('len')) ? +params.get('len') : 1.5, hold = params.get('hold') !== '0';
+const applyLen = () => { if (reduceMotion) return; heroVh = len * 100; document.documentElement.style.setProperty('--hero-h', heroVh + panVh + 'vh'); measureScroll(); };
 // The hold happens on every visit: each time the page loads, it ends at the hero until the sequence has played
-// through. A visitor can never scroll past an unfinished sequence. ("replay" in the debug bar starts it again.)
+// through. A visitor can never scroll past an unfinished sequence. The page opens the moment the tagline lands.
+// From then on the sequence never runs back. ("replay" in the debug bar starts it again.)
 let finishedOnce = false;
-// The page opens later than the sequence ends: first the scene moves aside and the "Time it" title lands and rests.
-// Only then do the sections under the hero exist. Until then the page ends at the hero, so the title cannot be scrolled past.
-let pageReleased = false;
 // From this point of the sequence the satellite fires at the app icon. From here on the sequence plays at its
-// authored pace (the whole sequence takes 9 s), and a fast scroll cannot hurry it. Before this point a fast scroll may speed it up.
-const FIRE_START = .75, AUTHORED_RATE = 1 / 9;
+// authored pace, and a fast scroll cannot hurry it. Before this point a fast scroll may speed it up.
+const FIRE_START = .75, AUTHORED_RATE = 1 / SEQUENCE_SECONDS;
 // What the app is. The text moves into the pinned hero: once the sequence has
 // finished, scrolling on moves the scene to the right and the text arrives on the left-hand line. With reduced
 // motion it stays a plain section under the hero and comes in as it enters the window.
@@ -1245,6 +1254,7 @@ const PAN_SPRING_RATE = 7.8;                                // critically damped
 const CUE_DELAY_SECONDS = .9;                               // the scroll signal comes in this long after the text has landed
 const CUE_HIDE_SCROLL_PIXELS = 12;                          // and goes away as soon as the visitor scrolls this far
 let panRestSeconds = 0, cueWaitSeconds = 0, cueShownAtScrollY = null;
+panVh = panMode ? PAN_VH : 0; applyLen();
 const cueEl = $('scrollCue');
 cueEl.addEventListener('click', () => { const nextSection = hero.nextElementSibling; if (nextSection) nextSection.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 if (panMode) { aboutEl.className = 'about-pan'; pin.appendChild(aboutEl); }
@@ -1253,7 +1263,7 @@ else aboutEl.classList.add('in');
 function pan(dt) {
   if (!panMode) return;
   // The move starts by itself. When the sequence has landed (the moment the header marks come in) the picture rests
-  // for a beat, then the scene moves aside. Scrolling back up into the sequence moves it back.
+  // for a beat, then the scene moves aside. "replay" in the debug bar moves it back.
   const ready = finishedOnce && x >= .985 && panRange > 0;
   panRestSeconds = ready ? panRestSeconds + dt : 0;
   const goal = ready && panRestSeconds >= PAN_REST_SECONDS ? 1 : 0;
@@ -1268,10 +1278,7 @@ function pan(dt) {
   const textHasLanded = goal === 1 && q > .98;
   cueWaitSeconds = textHasLanded ? cueWaitSeconds + dt : 0;
   if (!textHasLanded) cueShownAtScrollY = null;
-  else if (cueShownAtScrollY === null && cueWaitSeconds >= CUE_DELAY_SECONDS) {
-    if (!pageReleased) { pageReleased = true; setLock(); }   // the title has landed and rested: the page opens, at the moment the scroll signal comes in
-    cueShownAtScrollY = window.scrollY;
-  }
+  else if (cueShownAtScrollY === null && cueWaitSeconds >= CUE_DELAY_SECONDS) cueShownAtScrollY = window.scrollY;
   const cueIsOn = cueShownAtScrollY !== null && Math.abs(window.scrollY - cueShownAtScrollY) < CUE_HIDE_SCROLL_PIXELS;
   if (cueEl._on !== cueIsOn) { cueEl._on = cueIsOn; cueEl.classList.toggle('on', cueIsOn); }
   const pictureIsLeaving = window.scrollY > heroTop + scrollRange + panRange + 2;
@@ -1281,9 +1288,8 @@ function pan(dt) {
 let headerOn = null;
 const setHeader = (on) => { if (on !== headerOn) { headerOn = on; document.documentElement.classList.toggle('header-on', on); } };
 if (params.get('header') === 'right') document.getElementById('siteHead').classList.add('right');
-const setLock = () => { document.documentElement.classList.toggle('locked', hold && !pageReleased && !reduceMotion);
-  document.documentElement.classList.toggle('page-open', pageReleased && !reduceMotion);   // from now on the view moves one rest position for each scroll gesture
-  const vh = panMode && finishedOnce ? PAN_VH : 0; if (vh !== panVh) { panVh = vh; applyLen(); } };   // the pan's stretch of scroll exists only once the sequence has played
+const setLock = () => { document.documentElement.classList.toggle('locked', hold && !finishedOnce && !reduceMotion);
+  document.documentElement.classList.toggle('page-open', finishedOnce && !reduceMotion); };   // from now on the view moves one rest position for each scroll gesture
 setLock();
 
 function tick(now) {
@@ -1295,12 +1301,13 @@ function tick(now) {
   else {
     const progressBefore = x;
     DRIVERS[driver](target, dt);
+    if (finishedOnce) { x = clamp(Math.max(x, progressBefore)); v = 0; }   // once played, it stays played: the top of the page does not replay it
     const isRewinding = x < progressBefore;
     if (driver === 'adaptive' && !isRewinding && x < 1 && Math.max(x, progressBefore) >= FIRE_START) {
       x = Math.min(1, Math.max(progressBefore, FIRE_START) + dt * AUTHORED_RATE); v = AUTHORED_RATE;
     }
   }
-  if (!finishedOnce && x >= .985) { finishedOnce = true; setLock(); }   // the tagline has landed: the pinned stretch for the title now exists, but the page stays closed
+  if (!finishedOnce && x >= .985) { finishedOnce = true; setLock(); }   // the tagline has landed: the page opens; the title comes in after it, as before
   setHeader(x >= .985);
   pan(dt);
   frame(clamp(x), now / 1000);
@@ -1313,13 +1320,13 @@ const still = () => { camDirty = true; setHeader(true); frame(forced ?? 1, 0); }
 let debugUI = null;
 if (debug && !reduceMotion) {
   const el = document.createElement('div'); el.className = 'debug';
-  const DRIVER_NOTES = { adaptive: 'plays itself, tames flicks', spring: 'glides 0.6 s behind your scroll', direct: 'locked to your scroll, no smoothing', snappy: 'tight, barely behind your scroll', heavy: 'slow, weighty follow', lerp: 'soft ease toward your scroll', stages: 'scroll picks the chapter, it plays', play: 'runs on a 9 s clock once you scroll' };
+  const DRIVER_NOTES = { adaptive: 'plays itself, tames flicks', spring: 'glides 0.6 s behind your scroll', direct: 'locked to your scroll, no smoothing', snappy: 'tight, barely behind your scroll', heavy: 'slow, weighty follow', lerp: 'soft ease toward your scroll', stages: 'scroll picks the chapter, it plays', play: `runs on a ${SEQUENCE_SECONDS} s clock once you scroll` };
   const CAM_NOTES = { glide: 'gentle tilt, then rests', long: 'one tilt across the whole sequence', late: 'stays flat first, then tilts', orbit: 'tilts and keeps slowly turning', push: 'tilts, then moves in closer', quick: 'old fast tilt', fixed: 'no camera move' };
   const opts = (names, notes, cur) => names.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${k} — ${notes[k] || ''}</option>`).join('');
   el.innerHTML = `
     <label class="f"><span>How scrolling drives it</span><select id="dDriver">${opts(Object.keys(DRIVERS), DRIVER_NOTES, driver)}</select></label>
     <label class="f"><span>Camera move</span><select id="dCam">${opts(Object.keys(CAMS), CAM_NOTES, camMode)}</select></label>
-    <label class="f"><span>Scroll needed to pass the hero</span><select id="dLen">${[4, 8, 12].map((n) => `<option value="${n}"${n === len ? ' selected' : ''}>${n} screen-heights</option>`).join('')}</select></label>
+    <label class="f"><span>Scroll needed to pass the hero</span><select id="dLen">${LENS.map((n) => `<option value="${n}"${n === len ? ' selected' : ''}>${n} screen-heights</option>`).join('')}</select></label>
     <label class="f"><span>Keep page on hero until it finishes</span><span class="row"><input type="checkbox" id="dHold"${hold ? ' checked' : ''}> hold</span></label>
     <label class="f"><span>Start over</span><button type="button" id="dReplay">replay</button></label>
     <label class="f wide"><span>Your scroll position in the hero (drag to scrub)</span><input type="range" id="dScrub" min="0" max="1" step="0.001" value="0"></label>
@@ -1329,7 +1336,7 @@ if (debug && !reduceMotion) {
   const remember = (k, val) => { params.set(k, val); history.replaceState(null, '', '?' + params); };
   lenPick.addEventListener('change', () => { len = +lenPick.value; applyLen(); remember('len', len); });
   holdBox.addEventListener('change', () => { hold = holdBox.checked; setLock(); remember('hold', hold ? 1 : 0); });
-  replay.addEventListener('click', () => { x = 0; v = 0; finishedOnce = false; pageReleased = false; setLock(); const t = scrollTarget(); if (t <= .02 || window.scrollY > heroTop + scrollRange) window.scrollTo(0, heroTop + scrollRange * .5); });
+  replay.addEventListener('click', () => { x = 0; v = 0; finishedOnce = false; setLock(); if (window.scrollY > heroTop + scrollRange + panRange) window.scrollTo(0, heroTop); });
   camPick.addEventListener('change', () => { camMode = camPick.value; params.set('cam', camMode); history.replaceState(null, '', '?' + params); });
   pick.addEventListener('change', () => { driver = pick.value; v = 0; params.set('driver', driver); history.replaceState(null, '', '?' + params); });
   input.addEventListener('input', () => { own = true; window.scrollTo(0, heroTop + input.value * scrollRange); });
@@ -1343,7 +1350,7 @@ map.on('styledata', () => { camDirty = true; });
 if (reduceMotion) map.on('idle', still);
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; layout(); reduceMotion ? still() : kick(); });
 layout();
-if (reduceMotion) still(); else { x = scrollTarget(); kick(); }
+if (reduceMotion) still(); else kick();                      // the sequence starts at its beginning, wherever the page was scrolled while it loaded
 
 window.__timeitReady = true;
 document.documentElement.classList.remove('failed'); document.documentElement.classList.add('js');   // an early stray error must not strand the still
@@ -1403,7 +1410,8 @@ window.__timeit = { set(p) { forced = p == null ? null : clamp(+p); if (reduceMo
     // 4. Guided scroll, for mouse and trackpad screens. After the page has opened, the view rests on one thing at a time:
     //    the finished hero with the title, then each section in the centre of the window. One scroll gesture moves the
     //    view one rest position, at a set pace. More scrolling during the move, and the tail of a trackpad swipe, do
-    //    nothing, so a hard scroll cannot run through the page. Inside the hero the scroll stays free, but it stops at the title.
+    //    nothing, so a hard scroll cannot run through the page. Anywhere in the hero counts as the title's rest position,
+    //    because the finished picture is pinned there and no longer changes.
     //    The guide ends when the view has reached the last section. From then on the whole page scrolls freely.
     var rootElement = document.documentElement;
     var heroSection = document.getElementById('hero');
@@ -1467,13 +1475,8 @@ window.__timeit = { set(p) { forced = p == null ? null : clamp(+p); if (reduceMo
       var isNewGesture = now - lastWheelTime > 120 || (now - moveEndTime > 450 && wheelSize > 20 && wheelSize > lastWheelSize + 4);
       lastWheelTime = now; lastWheelSize = wheelSize;
       if (moveIsRunning) { event.preventDefault(); return; }
-      var titleRestPosition = restPositions()[0];
-      if (window.scrollY < titleRestPosition - 1) {          // inside the hero: the scroll is free, but it stops at the title
-        if (wheelPixels > 0 && window.scrollY + wheelPixels >= titleRestPosition) { event.preventDefault(); window.scrollTo(0, titleRestPosition); moveEndTime = now; }
-        return;
-      }
-      var isAtTitleRest = Math.abs(window.scrollY - titleRestPosition) <= 1;
-      if (isAtTitleRest && wheelPixels < 0 && isNewGesture) return;   // a new scroll up from the title goes back into the hero, freely
+      var isAtTitleRest = window.scrollY <= restPositions()[0] + 1;   // anywhere in the hero: the finished picture is pinned there
+      if (isAtTitleRest && wheelPixels < 0 && isNewGesture) return;   // a new scroll up from the title goes up the hero, freely
       event.preventDefault();
       if (!isNewGesture || now - moveEndTime < 250 || wheelPixels === 0) return;
       stepView(wheelPixels > 0 ? 1 : -1);
@@ -1481,13 +1484,11 @@ window.__timeit = { set(p) { forced = p == null ? null : clamp(+p); if (reduceMo
 
     window.addEventListener('keydown', function (event) {
       if (!guideIsActive() || event.altKey || event.ctrlKey || event.metaKey) return;
-      var titleRestPosition = restPositions()[0];
-      if (window.scrollY < titleRestPosition - 1) return;
       var isDownKey = event.key === 'ArrowDown' || event.key === 'PageDown' || (event.key === ' ' && !event.shiftKey);
       var isUpKey = event.key === 'ArrowUp' || event.key === 'PageUp' || (event.key === ' ' && event.shiftKey);
       if (!isDownKey && !isUpKey) return;
-      var isAtTitleRest = Math.abs(window.scrollY - titleRestPosition) <= 1;
-      if (isUpKey && isAtTitleRest) return;                  // up from the title goes back into the hero
+      var isAtTitleRest = window.scrollY <= restPositions()[0] + 1;
+      if (isUpKey && isAtTitleRest) return;                  // up from the title goes up the hero
       event.preventDefault();
       if (!moveIsRunning) stepView(isDownKey ? 1 : -1);
     });
