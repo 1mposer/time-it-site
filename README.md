@@ -2,8 +2,9 @@
 
 The public website of the Time it iPhone app, served with GitHub Pages.
 
-- `index.html` is the home page: the scroll-driven hero, then the score, hours and activity sections. It is one file with its own styles and scripts. Its images are in `assets/` and its weather station data is in `data/`.
+- `index.html` is the home page: the animated hero, then the score, hours and activity sections. It is one file with its own styles and scripts. Its images are in `assets/` and its weather station data is in `data/`.
 - `privacy.html` and `support.html` are the privacy policy and support pages. The App Store listing links to them, so their addresses must not change. They use `style.css`.
+- `robots.txt` lets every search engine read the site and points to `sitemap.xml`, which lists the three pages. `assets/og-image.png` is the picture link previews show; it is the finished hero with the name, at 1200 × 630.
 
 ## How the home page behaves
 
