@@ -4,7 +4,6 @@ The public website of the Time it iPhone app, served with GitHub Pages.
 
 - `index.html` is the home page: the scroll-driven hero, then the score, hours and activity sections. It is one file with its own styles and scripts. Its images are in `assets/` and its weather station data is in `data/`.
 - `privacy.html` and `support.html` are the privacy policy and support pages. The App Store listing links to them, so their addresses must not change. They use `style.css`.
-- `hero-preview/` and `hero-preview-save-1/` are older previews of the hero.
 
 ## How the home page behaves
 
