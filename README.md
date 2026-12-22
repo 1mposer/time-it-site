@@ -22,6 +22,7 @@ These are decisions from 19 and 22 December 2026. Change them in `index.html`.
 
 - The activity cards, score ring, week dots and weather readings are drawn in HTML, CSS and SVG inside `index.html`. Their measures come from the section "Website assets" on the page "website layout" of the Figma file "Time it - New (build 14 - 1.0.1)".
 - The icons and the phone screen are 2x PNG exports of the same Figma section, in `assets/app/`. The exports are also kept in `~/Desktop/Toolcraft Tools/Exports/time-it-site/` on the Mac.
+- The hero's two libraries are copies on this site, in `assets/vendor/`, each with its licence: MapLibre GL 4.7.1 and three.js 0.160.0, from npm. They are byte for byte the files the page used to load from unpkg.com and cdn.jsdelivr.net. Keep these versions: the dot field reads a part of MapLibre that is not public. The map tiles and fonts still come from OpenFreeMap.
 - The App Store links go to `https://apps.apple.com/app/time-it-activity-weather/id6803156468`.
 
 ## Domain

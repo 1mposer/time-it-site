@@ -15,13 +15,11 @@
 <meta property="og:url" content="https://timeit.ae/">
 <link rel="canonical" href="https://timeit.ae/">
 <meta name="twitter:card" content="summary">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" integrity="sha384-8/hf5tabFfIo0BPku31TKUvGIKpWGYaMwNtlSNqNyZzXgZCMd4lnOGWbJElML9dv" crossorigin="anonymous">
+<link rel="modulepreload" href="assets/vendor/three-0.160.0/three.module.min.js">
 <link rel="preload" as="fetch" href="data/stations.json" crossorigin="anonymous">
 <script>
-  // The finished still (icon + headline) is the page's default. Scripting opts in to the animation and hands
-  // back to the still if anything fails to load: a CDN, WebGL, the data.
+  // The finished still (icon + headline) is the page's default. It stays on screen until the scene's first frame;
+  // scripting then fades the scene in over it, and hands back to the still if anything fails to load: a library, WebGL, the data.
   // The hold starts here, with the first paint, so the page ends at the hero before the scene has loaded too.
   (function () {
     var d = document.documentElement; d.classList.add('js');
@@ -32,8 +30,9 @@
   })();
 </script>
 <meta name="theme-color" content="#161915">
-<!-- MapLibre is pinned to 4.7.1: the dot field reads map.transform.pixelMatrix, which is not public API. -->
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<!-- The two libraries are copies on this site, in assets/vendor/, with their licences (see the README).
+     MapLibre is pinned to 4.7.1: the dot field reads map.transform.pixelMatrix, which is not public API. -->
+<link rel="stylesheet" href="assets/vendor/maplibre-gl-4.7.1/maplibre-gl.css">
 <style>
   /* Palette and type follow the Time it app's dark theme. */
   :root {
@@ -81,7 +80,12 @@
   .hint { position: absolute; left: 50%; bottom: var(--ui-b); transform: translateX(-50%); font: 500 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); pointer-events: none; }
 
   .app { position: absolute; left: 50%; top: var(--icon-y); width: var(--icon); height: var(--icon); margin: calc(var(--icon) / -2) 0 0 calc(var(--icon) / -2); pointer-events: none; }
-  .js .app, .js .headline { opacity: 0; will-change: transform, opacity; }
+  .js .app, .js .headline { will-change: transform, opacity; }
+  /* Until the scene has drawn its first frame, the hero shows the finished still (the icon and the tagline), as it does
+     without scripting. Then the scene fades in over it while the icon and the tagline fade out, and the sequence plays. */
+  .js:not(.live) #map, .js:not(.live) #fx, .js:not(.live) .legend { opacity: 0; }
+  .js #map, .js #fx, .js .legend { transition: opacity 600ms var(--ease), filter 300ms var(--ease); }
+  .handover .app, .handover .glow, .handover .headline, .handover .hint { transition: opacity 600ms var(--ease), transform 600ms var(--ease); }
   /* The one glow on the page: the three temperature colours of the icon, soft, behind it. */
   .app .glow { position: absolute; inset: -110%; opacity: .5;   /* plain gradients that reach zero inside their own box: no blur filter, so no layer edge can show */
     background: radial-gradient(34% 34% at 50% 35%, #e49b239c 0, #e49b235c 30%, #e49b2326 58%, #e49b230a 82%, #e49b2300 100%), radial-gradient(34% 34% at 35% 62%, #1774ff9c 0, #1774ff5c 30%, #1774ff26 58%, #1774ff0a 82%, #1774ff00 100%), radial-gradient(34% 34% at 65% 62%, #ee6a4d9c 0, #ee6a4d5c 30%, #ee6a4d26 58%, #ee6a4d0a 82%, #ee6a4d00 100%); }
@@ -337,9 +341,9 @@
     .js .after > * { opacity: 1; transform: none; transition: none; }
   }
 </style>
-<script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script defer src="assets/vendor/maplibre-gl-4.7.1/maplibre-gl.js"></script>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
+{ "imports": { "three": "./assets/vendor/three-0.160.0/three.module.min.js" } }
 </script>
 </head>
 <body>
@@ -1075,6 +1079,9 @@ const ramp = (p, a, b) => { const t = clamp((p - a) / (b - a)); return t * t * t
 const written = new Map();
 const put = (el, prop, val) => { const k = el.id + prop; if (written.get(k) !== val) { written.set(k, val); el.style[prop] = val; } };
 let warned = false;
+// The first frame takes over from the still: the scene fades in, the still's icon and tagline fade out (see "handover" in the styles).
+let live = false;
+const handOver = () => { const d = document.documentElement; d.classList.add('live', 'handover'); setTimeout(() => d.classList.remove('handover'), 700); };
 
 // Camera moves: each maps progress to tilt (k, 0 flat → 1 full pitch), a bearing in degrees and a zoom offset.
 // Pick one with ?cam=<name>, or from the ?debug bar.
@@ -1183,6 +1190,7 @@ function frame(p, time) {
   put(headEl, 'opacity', (ha * (1 - ramp(q, 0, .55))).toFixed(3));
   put(headEl, 'transform', `translate3d(0, ${((1 - ha) * 8).toFixed(2)}px, 0)`);
   put(hintEl, 'opacity', (.8 * (1 - seg(p, 0, .03))).toFixed(3));
+  if (!live) { live = true; handOver(); }
 }
 
 /* ───────────────────────── scroll → spring → frame ───────────────────────── */
