@@ -1,5 +1,10 @@
 # Implementation spec — website: a shorter hold, the libraries on our own host, and search
 
+> **Status, 22 December 2026: done and live on timeit.ae.** This file is kept as a record of the work, not as the standard. The README holds what is true now. Three things in part C were changed after the work:
+> - The draft title and the draft description in C1 were not kept. The title is "Time it" and the description uses the page's own words.
+> - The heading in C2 is "Time it" only. It has no hidden words about what the app does.
+> - No text on the home page names the UAE or its weather stations.
+
 > Written 2026-12-22 from the owner's rulings of the same day, after the search and speed audit of https://timeit.ae.
 > **Repo:** [`1mposer/time-it-site`](https://github.com/1mposer/time-it-site), this repo. All the work is here. The app repo `1mposer/time-it` is not part of it: do not read from it or write to it.
 > **Base branch:** `claude/subtract-first` (it removes the `noindex` line and the two old preview folders, and holds this spec). If it has been merged, branch from `main`.
